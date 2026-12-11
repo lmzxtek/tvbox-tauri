@@ -44,6 +44,10 @@ pub struct AppSettings {
     /// 外部播放器命令模板，{url} 代表播放地址，空 = 自动探测
     /// 例：C:\Program Files\DAUM\PotPlayer\PotPlayerMini64.exe --fullscreen {url}
     pub ext_player: String,
+    /// 界面主题：dark（默认）| light，同步控制窗口标题栏颜色
+    pub theme: String,
+    /// 检查更新的地址：返回 {"version":"x.y.z","notes":"...","url":"下载页"} 或纯文本版本号
+    pub update_url: String,
     /// AI 总结（OpenAI 兼容接口）
     pub ai: AiSettings,
 }
@@ -58,6 +62,8 @@ impl Default for AppSettings {
             accent: "#2563eb".into(),
             ua: String::new(),
             ext_player: String::new(),
+            theme: "dark".into(),
+            update_url: String::new(),
             ai: AiSettings::default(),
         }
     }
@@ -82,6 +88,10 @@ impl AppSettings {
         }
         let a = self.accent.trim();
         self.accent = if is_hex_color(a) { a.to_lowercase() } else { "#2563eb".into() };
+        if !self.theme.eq("light") {
+            self.theme = "dark".into();
+        }
+        self.update_url = self.update_url.trim().to_string();
         self
     }
 }

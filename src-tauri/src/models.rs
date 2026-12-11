@@ -2,6 +2,49 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+/// 宽松反序列化：不少采集站把数字字段写成字符串（"vod_id":"123"、"searchable":"1"），
+/// 甚至用布尔值。严格按 i64/i32 解析会整包失败，这里统一兼容。
+mod lenient {
+    use serde::{Deserialize, Deserializer};
+
+    fn num_of(v: &serde_json::Value) -> Option<f64> {
+        match v {
+            serde_json::Value::Number(n) => n.as_f64(),
+            serde_json::Value::String(s) => s.trim().parse().ok(),
+            serde_json::Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+            _ => None,
+        }
+    }
+
+    pub fn de_i64<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        Ok(num_of(&v).map(|f| f as i64).unwrap_or(0))
+    }
+
+    pub fn de_i32<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        Ok(num_of(&v).map(|f| f as i32).unwrap_or(0))
+    }
+
+    pub fn de_opt_i64<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        Ok(if v.is_null() {
+            None
+        } else {
+            num_of(&v).map(|f| f as i64)
+        })
+    }
+
+    pub fn de_opt_i32<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i32>, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        Ok(if v.is_null() {
+            None
+        } else {
+            num_of(&v).map(|f| f as i32)
+        })
+    }
+}
+
 /// 站点配置。type 字段取值混乱（数字 0-4 / 字符串），先用 Value 接收再归一化。
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SiteConfig {
@@ -11,11 +54,11 @@ pub struct SiteConfig {
     pub api: String,
     #[serde(default, rename = "type")]
     pub type_raw: serde_json::Value,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_i32")]
     pub searchable: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_i32")]
     pub quick_search: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_i32")]
     pub filterable: i32,
     #[serde(default)]
     pub categories: Vec<String>,
@@ -23,7 +66,7 @@ pub struct SiteConfig {
     pub header: HashMap<String, String>,
     #[serde(default)]
     pub timeout: Option<u64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_opt_i32")]
     pub enabled: Option<i32>,
     /// 归一化后的类型：cms | api | html | spider | unknown（由 normalize 填充）
     #[serde(default)]
@@ -148,7 +191,7 @@ pub struct HomeSection {
     pub title: String,
     #[serde(default)]
     pub site: String,
-    #[serde(default, alias = "typeId")]
+    #[serde(default, alias = "typeId", deserialize_with = "lenient::de_opt_i64")]
     pub type_id: Option<i64>,
 }
 
@@ -189,10 +232,8 @@ pub struct TvboxConfig {
     pub spider: Option<String>,
     #[serde(default)]
     pub wallpaper: Option<String>,
-    // A 格式兼容字段，保持与 TVBox 原配置一致的驼峰命名
-    #[serde(default)]
-    #[allow(non_snake_case)]
-    pub warningText: Option<String>,
+    #[serde(default, rename = "warningText")]
+    pub warning_text: Option<String>,
 }
 
 impl TvboxConfig {
@@ -210,7 +251,7 @@ impl TvboxConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CmsClass {
-    #[serde(default, rename = "type_id")]
+    #[serde(default, rename = "type_id", deserialize_with = "lenient::de_i64")]
     pub type_id: i64,
     #[serde(default, rename = "type_name")]
     pub type_name: String,
@@ -218,7 +259,7 @@ pub struct CmsClass {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CmsVod {
-    #[serde(default, rename = "vod_id")]
+    #[serde(default, rename = "vod_id", deserialize_with = "lenient::de_i64")]
     pub vod_id: i64,
     #[serde(default, rename = "vod_name")]
     pub vod_name: String,
@@ -250,11 +291,11 @@ pub struct CmsVod {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CmsListResponse {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_i64")]
     pub page: i64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_i64")]
     pub pagecount: i64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_i64")]
     pub total: i64,
     #[serde(default)]
     pub list: Vec<CmsVod>,
@@ -273,6 +314,9 @@ pub struct VideoCard {
     pub pic: String,
     pub remarks: String,
     pub time: String,
+    /// 评分（CMS 列表接口的 vod_douban_score，可能为空；聚合搜索合并卡片展示用）
+    #[serde(default)]
+    pub score: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

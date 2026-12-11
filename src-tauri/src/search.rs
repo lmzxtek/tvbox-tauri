@@ -5,8 +5,6 @@ use crate::state::AppState;
 use futures::stream::{self, StreamExt};
 use tauri::Emitter;
 
-const MAX_CONCURRENCY: usize = 6;
-
 async fn search_site(
     state: &AppState,
     site: SiteConfig,
@@ -84,7 +82,7 @@ pub async fn aggregate_search(
             .settings
             .read()
             .map(|s| (s.search_concurrency, s.request_timeout, s.effective_ua()))
-            .unwrap_or((MAX_CONCURRENCY, 12, crate::state::USER_AGENT.to_string()))
+            .unwrap_or((6, 12, crate::state::USER_AGENT.to_string()))
     };
     let app_handle = app.clone();
 

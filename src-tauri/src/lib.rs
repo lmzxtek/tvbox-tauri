@@ -26,7 +26,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
+            // 便携模式：若 exe 同目录存在 data 文件夹则优先使用（配置文件可随目录拷贝、直接编辑），
+            // 否则用系统数据目录（Windows: %APPDATA%\com.tvbox.desktop）
+            let exe_data = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+                .map(|d| d.join("data"));
+            let (data_dir, portable) = match exe_data {
+                Some(d) if d.is_dir() => (d, true),
+                _ => (app.path().app_data_dir()?, false),
+            };
             std::fs::create_dir_all(&data_dir)?;
             let client = reqwest::Client::builder()
                 .user_agent(USER_AGENT)
@@ -37,6 +46,7 @@ pub fn run() {
             let settings = settings::load_settings(&data_dir);
             app.manage(AppState {
                 data_dir,
+                portable,
                 client,
                 runtime: tokio::sync::Mutex::new(runtime),
                 settings: std::sync::RwLock::new(settings),
@@ -53,6 +63,8 @@ pub fn run() {
             commands::set_subscription_enabled,
             commands::set_active_subscription,
             commands::refresh_subscription,
+            commands::set_site_enabled,
+            commands::reload_app_state,
             commands::get_home_sections,
             commands::get_categories,
             commands::get_videolist,
@@ -67,6 +79,9 @@ pub fn run() {
             commands::save_settings,
             commands::get_app_info,
             commands::open_data_dir,
+            commands::check_update,
+            commands::open_in_browser,
+            commands::set_theme,
             commands::resolve_parse,
             commands::ai_summary,
             commands::add_favorite,

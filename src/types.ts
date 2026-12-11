@@ -7,6 +7,7 @@ export interface VideoCard {
   pic: string;
   remarks: string;
   time: string;
+  score: string;
 }
 
 export interface Episode {
@@ -167,6 +168,23 @@ export interface HomeSectionData {
   items: VideoCard[];
 }
 
+// 跨站片源池：同一部影片在其它站点的可播线路（详情/播放页换源用）
+export interface PoolLine {
+  name: string;
+  count: number;
+}
+
+export interface PoolEntry {
+  site_key: string;
+  site_name: string;
+  vod_id: number;
+  /** 该源片名（可能与搜索名略有出入，如 “凡人修仙传(重制版)”） */
+  vod_name: string;
+  pic: string;
+  remarks: string;
+  lines: PoolLine[];
+}
+
 // ---------- 应用设置（与 Rust settings.rs 一一对应） ----------
 
 export interface AiSettings {
@@ -183,14 +201,27 @@ export interface AppSettings {
   accent: string; // #RRGGBB
   ua: string;
   ext_player: string; // 命令模板，{url} 占位；空 = 自动探测
+  theme: string; // dark（默认）| light，同步窗口标题栏
+  update_url: string; // 检查更新地址（JSON 或纯文本版本号）
   ai: AiSettings;
 }
 
 export interface AppInfo {
   version: string;
   dataDir: string;
+  /** 是否便携模式：配置保存在 exe 同目录 data 文件夹 */
+  portable: boolean;
   os: string;
   runtime: string;
+}
+
+export interface UpdateCheckResult {
+  current: string;
+  latest: string;
+  hasUpdate: boolean;
+  notes: string;
+  downloadUrl: string;
+  checkedFrom: string;
 }
 
 // 与 Rust room.rs 对齐
