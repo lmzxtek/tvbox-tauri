@@ -31,6 +31,8 @@ export default function Play() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiText, setAiText] = useState("");
   const [pool, setPool] = useState<PoolEntry[] | null>(null);
+  // 右侧栏选项卡：默认选集，其次片源
+  const [sideTab, setSideTab] = useState<"episodes" | "sources">("episodes");
 
   const detailRef = useRef<VideoDetail | null>(null);
   const curRef = useRef<{ sourceIdx: number; epIdx: number }>({
@@ -421,66 +423,123 @@ export default function Play() {
             </div>
           </div>
 
-          {/* 片源（跨站点，一个站点多条线路时会有多个 chip） */}
-          <div className="row" style={{ marginBottom: 8 }}>
-            <b style={{ fontSize: 14 }}>片源</b>
-            <div className="spacer" />
-            <span style={{ color: "var(--text3)", fontSize: 12 }}>
-              {pool === null ? "匹配中…" : `${poolChips.length} 条线路`}
-            </span>
-          </div>
-          <div className="pool-chips">
-            {poolChips.map((e) =>
-              e.lines.map((l, li) => {
-                const isCur =
-                  e.site_key === detail.site_key && li === sourceIdx;
-                const isCurSite = e.site_key === detail.site_key;
-                return (
-                  <span
-                    key={`${e.site_key}-${e.vod_id}-${li}`}
-                    className={`chip mini ${isCur ? "active" : ""}`}
-                    title={`${e.site_name} · ${l.name}（${l.count}集）${
-                      e.vod_name !== detail.name ? ` · 片名: ${e.vod_name}` : ""
-                    }`}
-                    onClick={() => {
-                      if (isCur) return;
-                      if (isCurSite) {
-                        // 同站点换线路：保留当前集数并自动播放（新线路集数不足则取最后一集）
-                        const ei = clamp(
-                          curRef.current.epIdx,
-                          0,
-                          Math.max(0, (detail.sources[li]?.episodes.length ?? 1) - 1)
-                        );
-                        playEpisode(li, ei);
-                      } else {
-                        // 跨站点换线路：带当前集数跳转，详情页加载后会按新线路集数裁剪
-                        nav(
-                          `/play/${e.site_key}/${e.vod_id}?src=${li}&ep=${Math.max(0, curRef.current.epIdx)}&auto=1`
-                        );
-                      }
-                    }}
-                  >
-                    {isCurSite && (isCur ? "✓ " : "")}
-                    {e.site_name}
-                  </span>
-                );
-              })
-            )}
-            {pool !== null && poolChips.length === 0 && (
-              <span style={{ color: "var(--text3)", fontSize: 12 }}>
-                其它站点没有匹配到这部影片
+          {/* 选项卡：选集（默认） / 片源 */}
+          <div
+            className="side-tabs"
+            role="tablist"
+            aria-label="选集与片源"
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              setSideTab((t) => (t === "episodes" ? "sources" : "episodes"));
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              id="side-tab-episodes"
+              aria-selected={sideTab === "episodes"}
+              aria-controls="side-panel-episodes"
+              className={`side-tab ${sideTab === "episodes" ? "active" : ""}`}
+              onClick={() => setSideTab("episodes")}
+            >
+              选集
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="side-tab-sources"
+              aria-selected={sideTab === "sources"}
+              aria-controls="side-panel-sources"
+              className={`side-tab ${sideTab === "sources" ? "active" : ""}`}
+              onClick={() => setSideTab("sources")}
+            >
+              片源
+              <span className="side-tab-count">
+                {pool === null ? "…" : poolChips.length}
               </span>
-            )}
+            </button>
           </div>
 
-          {/* 选集网格（当前线路，含排序切换与分组） */}
-          {src && (
-            <EpisodeGrid
-              episodes={src.episodes}
-              activeIndex={epIdx}
-              onSelect={(ei) => playEpisode(sourceIdx, ei)}
-              className="side-ep-grid"
-            />
+          {sideTab === "episodes" ? (
+            <div
+              role="tabpanel"
+              id="side-panel-episodes"
+              aria-labelledby="side-tab-episodes"
+            >
+              {/* 选集网格（当前线路，含排序切换与分组） */}
+              {src ? (
+                <EpisodeGrid
+                  episodes={src.episodes}
+                  activeIndex={epIdx}
+                  onSelect={(ei) => playEpisode(sourceIdx, ei)}
+                  className="side-ep-grid"
+                />
+              ) : (
+                <div className="side-tab-empty">暂无可播放的选集</div>
+              )}
+            </div>
+          ) : (
+            <div
+              role="tabpanel"
+              id="side-panel-sources"
+              aria-labelledby="side-tab-sources"
+            >
+              {/* 片源（跨站点，一个站点多条线路时会有多个 chip） */}
+              <div className="side-tab-note">
+                {pool === null
+                  ? "正在匹配其它站点…"
+                  : `共 ${poolChips.length} 条线路，点击切换并自动播放当前集`}
+              </div>
+              <div className="pool-chips">
+                {poolChips.map((e) =>
+                  e.lines.map((l, li) => {
+                    const isCur =
+                      e.site_key === detail.site_key && li === sourceIdx;
+                    const isCurSite = e.site_key === detail.site_key;
+                    return (
+                      <span
+                        key={`${e.site_key}-${e.vod_id}-${li}`}
+                        className={`chip mini ${isCur ? "active" : ""}`}
+                        title={`${e.site_name} · ${l.name}（${l.count}集）${
+                          e.vod_name !== detail.name
+                            ? ` · 片名: ${e.vod_name}`
+                            : ""
+                        }`}
+                        onClick={() => {
+                          if (isCur) return;
+                          if (isCurSite) {
+                            // 同站点换线路：保留当前集数并自动播放（新线路集数不足则取最后一集）
+                            const ei = clamp(
+                              curRef.current.epIdx,
+                              0,
+                              Math.max(
+                                0,
+                                (detail.sources[li]?.episodes.length ?? 1) - 1
+                              )
+                            );
+                            playEpisode(li, ei);
+                          } else {
+                            // 跨站点换线路：带当前集数跳转，详情页加载后会按新线路集数裁剪
+                            nav(
+                              `/play/${e.site_key}/${e.vod_id}?src=${li}&ep=${Math.max(0, curRef.current.epIdx)}&auto=1`
+                            );
+                          }
+                        }}
+                      >
+                        {isCurSite && (isCur ? "✓ " : "")}
+                        {e.site_name}
+                      </span>
+                    );
+                  })
+                )}
+                {pool !== null && poolChips.length === 0 && (
+                  <span style={{ color: "var(--text3)", fontSize: 12 }}>
+                    其它站点没有匹配到这部影片
+                  </span>
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>
