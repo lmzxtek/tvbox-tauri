@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { useApp, usePlayback } from "../store";
+import { NavLink } from "react-router-dom";
+import { useApp } from "../store";
 
 const items: { to: string; label: string; icon: string }[] = [
   { to: "/", label: "首页", icon: "⌂" },
@@ -16,10 +16,8 @@ const items: { to: string; label: string; icon: string }[] = [
 const COLLAPSE_KEY = "tvbox.sidebar.collapsed";
 
 export default function Sidebar() {
-  const nav = useNavigate();
   const active = useApp((s) => s.state?.activeConfig);
   const subName = active?.name ?? "未选择订阅";
-  const { pipActive, playing, title, route, togglePlay } = usePlayback();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_KEY) === "1";
@@ -67,20 +65,6 @@ export default function Sidebar() {
         <span style={{ fontSize: 11 }}>Tauri 2 · Rust · React</span>
       </div>
       <div className="sidebar-bottom">
-        {pipActive && (
-          <button
-            type="button"
-            className="sidebar-pip-btn"
-            onClick={() => togglePlay?.()}
-            onDoubleClick={() => route && nav(route)}
-            title={`${playing ? "播放中" : "已暂停"}：${title || "画中画"}（点击${playing ? "暂停" : "播放"}，双击返回播放页）`}
-            aria-label={playing ? "画中画播放中，点击暂停" : "画中画已暂停，点击播放"}
-            aria-pressed={playing}
-          >
-            <span className="nav-icon">{playing ? "⏸" : "▶"}</span>
-            <span className="nav-label">{playing ? "播放中" : "已暂停"}</span>
-          </button>
-        )}
         <NavLink
           to="/settings"
           title={collapsed ? "设置" : undefined}

@@ -20,6 +20,9 @@
   --toast-bg: rgba(31, 36, 48, 0.92);
   --toggle-off: #d1d5db;
   --site-badge-bg: rgba(255, 255, 255, 0.92);
+  --fab-bg: rgba(255, 255, 255, 0.78);
+  --fab-hover-bg: rgba(255, 255, 255, 0.96);
+  --fab-border: rgba(17, 24, 39, 0.12);
   --radius: 12px;
 }
 
@@ -41,6 +44,9 @@
   --toast-bg: rgba(24, 28, 36, 0.95);
   --toggle-off: #3a4150;
   --site-badge-bg: rgba(23, 26, 33, 0.9);
+  --fab-bg: rgba(23, 26, 33, 0.72);
+  --fab-hover-bg: rgba(29, 34, 44, 0.94);
+  --fab-border: rgba(255, 255, 255, 0.14);
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +94,6 @@ body {
 
 .sidebar nav a,
 .sidebar-bottom a,
-.sidebar-pip-btn,
 .sidebar-collapse-btn {
   display: flex;
   align-items: center;
@@ -109,11 +114,9 @@ body {
 }
 .sidebar nav a:hover,
 .sidebar-bottom a:hover,
-.sidebar-pip-btn:hover,
 .sidebar-collapse-btn:hover { background: var(--bg); color: var(--text); }
 .sidebar nav a.active,
 .sidebar-bottom a.active { background: var(--accent-soft); color: var(--accent); }
-.sidebar-pip-btn { color: var(--accent); background: var(--accent-soft); }
 
 .sidebar .nav-icon {
   width: 18px;
@@ -122,7 +125,6 @@ body {
 }
 .sidebar.collapsed nav a,
 .sidebar.collapsed .sidebar-bottom a,
-.sidebar.collapsed .sidebar-pip-btn,
 .sidebar.collapsed .sidebar-collapse-btn {
   justify-content: center;
   padding-left: 0;
@@ -189,41 +191,60 @@ body {
 .float-pin-btn:disabled { cursor: default; }
 .float-pin-btn svg { width: 15px; height: 15px; }
 
-/* 右下角快捷滚动：到顶 / 到底 */
+/* 右下角快捷滚动：半透明圆形图标按钮（回到顶部 / 回到底部） */
 .scroll-fab {
   position: fixed;
-  right: 18px;
-  bottom: 22px;
+  right: 16px;
+  bottom: 20px;
   z-index: 200;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  pointer-events: none;
 }
 .scroll-fab-btn {
+  pointer-events: auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 11px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
+  justify-content: center;
+  border: 1px solid var(--fab-border);
+  border-radius: 50%;
+  background: var(--fab-bg);
   color: var(--text2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 4px 14px var(--shadow);
-  opacity: 0.92;
+  opacity: 0.78;
+  cursor: pointer;
+  animation: scrollFabIn 0.18s ease-out backwards;
   transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease,
-    transform 0.15s ease;
+    background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
+.scroll-fab-btn svg { width: 16px; height: 16px; }
 .scroll-fab-btn:hover {
   opacity: 1;
   color: var(--accent);
   border-color: var(--accent);
-  transform: translateY(-1px);
+  background: var(--fab-hover-bg);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px var(--shadow);
 }
-.scroll-fab-icon { font-size: 14px; line-height: 1; }
+.scroll-fab-btn:active {
+  opacity: 0.88;
+  transform: translateY(0) scale(0.92);
+}
+.scroll-fab-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  opacity: 1;
+}
+@keyframes scrollFabIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 0.78; transform: translateY(0); }
+}
 
 /* ---------- 主区域 ---------- */
 .main { flex: 1; overflow-y: auto; padding: 24px 28px; }
@@ -743,6 +764,8 @@ select.input option { background: var(--card); color: var(--text); }
 @media (max-width: 1024px) {
   .settings-header { flex-direction: column; align-items: stretch; gap: 10px; }
   .settings-tabs { align-self: flex-end; }
+  .scroll-fab { right: 14px; bottom: 16px; }
+  .scroll-fab-btn { width: 34px; height: 34px; }
 }
 @media (max-width: 720px) {
   .main { padding: 16px; }
@@ -755,6 +778,9 @@ select.input option { background: var(--card); color: var(--text); }
   .ad-filter-bubble { padding: 8px 10px; gap: 8px; }
   .ad-filter-bubble-title { font-size: 12px; }
   .ad-filter-bubble-sub { font-size: 10px; }
+  .scroll-fab { right: 10px; bottom: 12px; gap: 6px; }
+  .scroll-fab-btn { width: 32px; height: 32px; }
+  .scroll-fab-btn svg { width: 14px; height: 14px; }
 }
 
 .sub-item {
@@ -1095,31 +1121,6 @@ body.compact .sub-item { padding: 10px 12px; }
   flex-shrink: 0;
   border: 1px solid var(--border);
 }
-/* 右侧栏播放状态按钮：随播放/暂停实时切换图标 */
-.play-status-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text2);
-  font-size: 11px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.play-status-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.play-status-btn.playing {
-  color: var(--ok);
-  border-color: rgba(22, 163, 74, 0.45);
-}
-.play-status-btn:disabled { opacity: 0.55; cursor: default; }
-.play-status-icon { font-size: 12px; line-height: 1; }
 .side-tabs {
   display: flex;
   gap: 4px;

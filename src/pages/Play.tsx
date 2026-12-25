@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Player from "../components/Player";
 import EpisodeGrid from "../components/EpisodeGrid";
 import { api, openExternal } from "../api";
-import { useApp, usePlayback } from "../store";
+import { useApp } from "../store";
 import { isRoomUrl, onlyM3u8Sources } from "../types";
 import { getSourcePool } from "./pool";
 import type { LineSpeed, PlaySource, PoolEntry, VideoDetail } from "../types";
@@ -31,7 +31,6 @@ export default function Play() {
   const [sp] = useSearchParams();
   const nav = useNavigate();
   const { toast, history } = useApp();
-  const { playing, togglePlay, update: updatePlayback } = usePlayback();
 
   // 搜索页/详情页跳转的自动播放参数：?src=线路序号&ep=集序号&auto=1
   const autoKey = `${sp.get("auto") ?? ""}|${sp.get("src") ?? ""}|${sp.get("ep") ?? ""}`;
@@ -70,13 +69,6 @@ export default function Play() {
 
   // 指向最新一版 playEpisode，供详情加载 effect 调用（避免依赖顺序问题）
   const playRef = useRef<(si: number, ei: number) => void>(() => undefined);
-
-  // 供侧边栏画中画状态按钮返回播放页使用
-  useEffect(() => {
-    if (siteKey && vodId) {
-      updatePlayback({ route: `/play/${siteKey}/${vodId}` });
-    }
-  }, [siteKey, vodId, updatePlayback]);
 
   // 加载详情 + 自动播放（来自详情页/搜索页）+ 历史恢复
   useEffect(() => {
@@ -442,7 +434,6 @@ export default function Play() {
               url={playUrl}
               poster={detail.pic}
               startPos={startPos}
-              title={`${detail.name}${curEp ? ` · ${curEp.name}` : ""}`}
               onProgress={(pos, dur) => handleProgress(pos, dur, sourceIdx, epIdx)}
               onEnded={handleEnded}
             />
@@ -580,21 +571,6 @@ export default function Play() {
                 第 {epIdx >= 0 ? epIdx + 1 : 1} / {totalEp} 集
               </div>
             </div>
-            <div className="spacer" />
-            <button
-              type="button"
-              className={`play-status-btn ${playing ? "playing" : ""}`}
-              disabled={!playUrl}
-              onClick={() => togglePlay?.()}
-              title={playing ? "播放中，点击暂停" : playUrl ? "已暂停，点击播放" : "尚未开始播放"}
-              aria-label={playing ? "播放中，点击暂停" : "已暂停，点击播放"}
-              aria-pressed={playing}
-            >
-              <span className="play-status-icon">
-                {playing ? "⏸" : playUrl ? "▶" : "⏹"}
-              </span>
-              <span>{playing ? "播放中" : playUrl ? "已暂停" : "未播放"}</span>
-            </button>
           </div>
 
           {/* 选项卡：选集（默认） / 片源 */}

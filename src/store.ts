@@ -347,25 +347,3 @@ export const useScrollMemory = create<ScrollStore>((set, get) => ({
     }
   },
 }));
-
-// ---------------- 全局播放状态（画中画标题、侧边栏播放状态图标） ----------------
-
-export interface PlaybackStore {
-  pipActive: boolean;
-  playing: boolean;
-  title: string;
-  /** 返回播放页用的路由路径 */
-  route: string;
-  /** 由 Player 注册的播放/暂停切换函数 */
-  togglePlay: (() => void) | null;
-  update: (patch: Partial<PlaybackStore>) => void;
-}
-
-export const usePlayback = create<PlaybackStore>((set) => ({
-  pipActive: false,
-  playing: false,
-  title: "",
-  route: "",
-  togglePlay: null,
-  update: (patch) => set(patch),
-}));
