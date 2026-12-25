@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import EpisodeGrid from "../components/EpisodeGrid";
+import Icon from "../components/Icon";
 import { useApp } from "../store";
 import { getSourcePool } from "./pool";
 import { onlyM3u8Sources } from "../types";
@@ -110,39 +111,40 @@ export default function Detail() {
   );
   const otherPoolCount = fromBrowse ? 0 : (pool?.length ?? 0);
 
-  if (loading) return <div className="loading">加载详情…</div>;
-  if (!detail) return <div className="empty">详情加载失败，请重试</div>;
+  if (loading) return <div className="page"><div className="loading">加载详情…</div></div>;
+  if (!detail) return <div className="page"><div className="empty empty--panel">详情加载失败，请重试</div></div>;
 
   const src = detailSources[lineIdx];
 
   return (
-    <div>
-      <div className="row" style={{ marginBottom: 14 }}>
+    <div className="page">
+      <div className="detail-backbar">
         <button className="btn small" onClick={() => window.history.back()}>
-          ← 返回
+          <Icon name="chevron-left" size="xs" />
+          返回
         </button>
-        <span style={{ color: "#6b7280", fontSize: 13 }}>
+        <span className="muted" style={{ fontSize: "var(--fs-base)" }}>
           {detail.site_name}（{detail.type_name || "影视源"}）
         </span>
       </div>
 
       {/* 上：视频介绍 */}
-      <div className="detail-layout">
+      <div className="detail-hero">
         <div>
           {detail.pic ? (
-            <img className="detail-poster" src={detail.pic} alt={detail.name} />
+            <img className="detail-hero__poster" src={detail.pic} alt={detail.name} />
           ) : (
-            <div className="detail-poster" />
+            <div className="detail-hero__poster" />
           )}
         </div>
 
         <div className="detail-info">
           <h2>{detail.name}</h2>
-          <div className="row" style={{ gap: 10, marginBottom: 12 }}>
+          <div className="detail-info__meta">
             {detail.score && !["0", "0.0"].includes(detail.score) && (
               <span className="big-score">{detail.score}</span>
             )}
-            <div className="tags" style={{ margin: 0 }}>
+            <div className="detail-info__tags">
               {detail.year && <span className="tag">{detail.year}</span>}
               {detail.area && <span className="tag">{detail.area}</span>}
               {detail.type_name && (
@@ -152,12 +154,16 @@ export default function Detail() {
             </div>
           </div>
           {detail.director && (
-            <div className="desc">导演 {detail.director}</div>
+            <div className="detail-info__desc">导演 {detail.director}</div>
           )}
-          {detail.actor && <div className="desc">主演 {detail.actor}</div>}
-          {detail.content && <div className="desc">{detail.content}</div>}
+          {detail.actor && (
+            <div className="detail-info__desc">主演 {detail.actor}</div>
+          )}
+          {detail.content && (
+            <div className="detail-info__desc">{detail.content}</div>
+          )}
 
-          <div className="row" style={{ marginTop: 4, flexWrap: "wrap" }}>
+          <div className="detail-actions">
             <button
               className="btn primary"
               onClick={() =>
@@ -169,18 +175,20 @@ export default function Detail() {
               }
               title="进入播放页：有观看记录则从上次位置继续，否则从第 1 集开始"
             >
-              ▶ 立即播放
+              <Icon name="play" size="sm" filled />
+              立即播放
             </button>
             <button className="btn" onClick={toggleFav}>
-              {isFav ? "★ 已收藏（点击取消）" : "☆ 收藏"}
+              <Icon name="star" size="sm" filled={!!isFav} />
+              {isFav ? "已收藏" : "收藏"}
             </button>
-            <span style={{ color: "var(--text3)", fontSize: 13 }}>
+            <span className="section-hint tabular">
               共 {lineCount} 条线路，{epCount} 个剧集
             </span>
           </div>
           {otherPoolCount > 1 && (
-            <div style={{ color: "var(--text3)", fontSize: 13, marginTop: 10 }}>
-              还有 {otherPoolCount - 1} 个片源 在下面选一个片源
+            <div className="detail-note">
+              还有 {otherPoolCount - 1} 个片源，可在下方选择一个片源
             </div>
           )}
         </div>
@@ -189,62 +197,65 @@ export default function Detail() {
       {/* 中：选择片源（跨站点换源；分类浏览进入时跳过） */}
       {!fromBrowse && (
         <>
-      <div className="section-title" style={{ marginTop: 26 }}>
-        <b>选择片源</b>
-        <div className="spacer" />
-        <span className="section-hint">
-          {pool === null
-            ? poolErr
-              ? "片源匹配失败，可稍后重试"
-              : "正在匹配同一部影片的其它站点…"
-            : otherPoolCount > 0
-              ? `同一部影片在 ${otherPoolCount} 个站点上都有，点一下换源，选集进度会重新加载`
-              : "其它站点没有匹配到这部影片"}
-        </span>
-      </div>
-      {pool && pool.length > 0 && (
-        <div className="pool-grid">
-          {pool.map((e) => {
-            const isCur = e.site_key === detail.site_key;
-            return (
-              <div
-                key={`${e.site_key}-${e.vod_id}`}
-                className={`pool-card ${isCur ? "active" : ""}`}
-                onClick={() => {
-                  if (isCur) return;
-                  nav(`/detail/${e.site_key}/${e.vod_id}`);
-                }}
-                title={
-                  e.lines.length > 0
-                    ? `${e.site_name} · ${e.lines
-                        .map((l) => `${l.name}(${l.count}集)`)
-                        .join(" / ")}`
-                    : e.site_name
-                }
-              >
-                <span className="pool-play">{isCur ? "✓" : "▶"}</span>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="pool-name">
-                    {e.site_name}
-                    {isCur && <span className="pool-cur">正在看</span>}
-                  </div>
-                  <div className="pool-sub">
-                    {e.remarks ||
-                      (e.vod_name !== detail.name ? `该源片名: ${e.vod_name}` : "")}
-                  </div>
-                </div>
-                {!isCur && <span className="pool-switch">切换 ›</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+          <div className="section-title" style={{ marginTop: "var(--sp-6)" }}>
+            <h2>选择片源</h2>
+            <div className="spacer" />
+            <span className="section-hint">
+              {pool === null
+                ? poolErr
+                  ? "片源匹配失败，可稍后重试"
+                  : "正在匹配同一部影片的其它站点…"
+                : otherPoolCount > 0
+                  ? `同一部影片在 ${otherPoolCount} 个站点上都有，点一下换源，选集进度会重新加载`
+                  : "其它站点没有匹配到这部影片"}
+            </span>
+          </div>
+          {pool && pool.length > 0 && (
+            <div className="pool-grid">
+              {pool.map((e) => {
+                const isCur = e.site_key === detail.site_key;
+                return (
+                  <button
+                    type="button"
+                    key={`${e.site_key}-${e.vod_id}`}
+                    className={`pool-card ${isCur ? "active" : ""}`}
+                    onClick={() => {
+                      if (isCur) return;
+                      nav(`/detail/${e.site_key}/${e.vod_id}`);
+                    }}
+                    title={
+                      e.lines.length > 0
+                        ? `${e.site_name} · ${e.lines
+                            .map((l) => `${l.name}(${l.count}集)`)
+                            .join(" / ")}`
+                        : e.site_name
+                    }
+                  >
+                    <span className="pool-play">
+                      <Icon name={isCur ? "check" : "play"} size="xs" filled={!isCur} />
+                    </span>
+                    <div className="spacer">
+                      <div className="pool-name">
+                        {e.site_name}
+                        {isCur && <span className="pool-cur">正在看</span>}
+                      </div>
+                      <div className="pool-sub ellipsis">
+                        {e.remarks ||
+                          (e.vod_name !== detail.name ? `该源片名: ${e.vod_name}` : "")}
+                      </div>
+                    </div>
+                    {!isCur && <Icon name="chevron-right" size="sm" className="pool-switch" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 
       {/* 下：线路与选集 */}
-      <div className="section-title" style={{ marginTop: 26 }}>
-        <b>播放源与选集</b>
+      <div className="section-title" style={{ marginTop: "var(--sp-6)" }}>
+        <h2>播放源与选集</h2>
         <div className="spacer" />
         <span className="section-hint">
           {fromBrowse
@@ -255,16 +266,17 @@ export default function Detail() {
       <div className="episodes">
         <div className="src-tabs">
           {detailSources.map((s, i) => (
-            <span
+            <button
+              type="button"
               key={s.name + i}
               className={`chip ${i === lineIdx ? "active" : ""}`}
               onClick={() => setLineIdx(i)}
             >
               {s.name}（{s.episodes.length}集）
-            </span>
+            </button>
           ))}
           {detailSources.length === 0 && (
-            <span style={{ color: "#9ca3af" }}>
+            <span className="section-hint">
               {fromBrowse ? "没有可播放的 m3u8 线路" : "没有可播放的选集"}
             </span>
           )}

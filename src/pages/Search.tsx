@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EVENTS, onEvent } from "../api";
+import PageHeader from "../components/PageHeader";
+import Icon from "../components/Icon";
 import ScrollFab from "../components/ScrollFab";
 import {
   useApp,
@@ -152,27 +154,30 @@ export default function Search() {
   };
 
   return (
-    <div>
-      <h1 className="page-title">聚合搜索</h1>
-      <p className="page-desc">
-        并发搜索当前订阅下所有可搜索站点，同名影片自动合并为一张卡片；切换页面后搜索结果保留
-      </p>
+    <div className="page">
+      <PageHeader
+        title="聚合搜索"
+        desc="并发搜索当前订阅下所有可搜索站点，同名影片自动合并为一张卡片；切换页面后搜索结果保留"
+      />
 
-      <div className="row" style={{ marginBottom: 18 }}>
-        <input
-          className="input"
-          style={{ width: 360, padding: "11px 14px" }}
-          placeholder="输入影视名 / 关键词"
-          value={kw}
-          onChange={(e) => setKw(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && doSearch(kw)}
-          autoFocus={useScrollMemory.getState().get("/search") === 0}
-        />
+      <div className="search-bar">
+        <div className="search-field">
+          <Icon name="search" size="sm" />
+          <input
+            className="input"
+            placeholder="输入影视名 / 关键词"
+            value={kw}
+            onChange={(e) => setKw(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && doSearch(kw)}
+            autoFocus={useScrollMemory.getState().get("/search") === 0}
+          />
+        </div>
         <button
           className="btn primary"
           disabled={searching || !kw.trim()}
           onClick={() => doSearch(kw)}
         >
+          {searching && <Icon name="spinner" size="sm" spin />}
           {searching ? "搜索中…" : "聚合搜索"}
         </button>
       </div>
@@ -183,7 +188,8 @@ export default function Search() {
           <span className="search-history-label">搜索历史</span>
           <div className="search-history-chips">
             {hist.slice(0, 10).map((w) => (
-              <span
+              <button
+                type="button"
                 key={w}
                 className="chip hist-chip"
                 onClick={() => doSearch(w)}
@@ -199,19 +205,17 @@ export default function Search() {
                     refreshHist();
                   }}
                 >
-                  ×
+                  <Icon name="close" size="xs" />
                 </span>
-              </span>
+              </button>
             ))}
           </div>
         </div>
       )}
 
       {error && (
-        <div
-          className="toast-error"
-          style={{ color: "var(--danger)", marginBottom: 14 }}
-        >
+        <div className="search-error">
+          <Icon name="alert" size="sm" />
           搜索失败：{error}
         </div>
       )}
@@ -227,11 +231,12 @@ export default function Search() {
               {filterOn && hidden > 0 && ` · 已挡掉 ${hidden} 条解说`}
             </span>
           </div>
-          <div className="row" style={{ gap: 8 }}>
+          <div className="spacer" />
+          <div className="row" style={{ gap: "var(--sp-2)" }}>
             {searching && progress && (
               <span className="search-live">
-                <span className="spin">⟳</span> 正在搜索 {progress.done}/
-                {progress.total}
+                <Icon name="spinner" size="sm" spin />
+                正在搜索 {progress.done}/{progress.total}
               </span>
             )}
             {results.length > 0 && (
@@ -245,14 +250,14 @@ export default function Search() {
                 >
                   清空结果
                 </button>
-                <span
+                <button
                   className={`chip ${filterOn ? "active" : ""}`}
                   onClick={() => setFilterOn((v) => !v)}
                   title="过滤标题/备注含「解说、速看、混剪」的结果（默认值在设置页修改）"
                 >
                   {filterOn ? "过滤解说" : "不过滤解说"}
                   {filterOn && hidden > 0 ? ` ${hidden}` : ""}
-                </span>
+                </button>
               </>
             )}
           </div>
@@ -262,14 +267,16 @@ export default function Search() {
       {/* 来源站点筛选标签 */}
       {results.length > 0 && (
         <div className="src-chips">
-          <span
+          <button
+            type="button"
             className={`chip ${siteFilter === "" ? "active" : ""}`}
             onClick={() => setSiteFilter("")}
           >
             全部站点 {merged.length}
-          </span>
+          </button>
           {chipGroups.map((g) => (
-            <span
+            <button
+              type="button"
               key={g.siteKey}
               className={`chip ${siteFilter === g.siteKey ? "active" : ""}`}
               onClick={() =>
@@ -281,11 +288,9 @@ export default function Search() {
                   : `${g.siteName}：失败/超时`
               }
             >
-              <span
-                className={`dot ${g.ok && g.count > 0 ? "ok" : "bad"}`}
-              />
+              <span className={`dot ${g.ok && g.count > 0 ? "ok" : "bad"}`} />
               {g.siteName} {g.count}
-            </span>
+            </button>
           ))}
         </div>
       )}
@@ -316,7 +321,7 @@ export default function Search() {
                     }}
                   />
                 ) : (
-                  <div className="cover-empty">▶</div>
+                  <div className="cover-empty"><Icon name="play" /></div>
                 )}
                 {m.remarks && (
                   <span className="remarks-badge">{m.remarks}</span>
@@ -343,13 +348,13 @@ export default function Search() {
       )}
 
       {!searching && results.length === 0 && !error && (
-        <div className="empty">输入关键词开始聚合搜索</div>
+        <div className="empty empty--panel">输入关键词开始聚合搜索</div>
       )}
       {searching && results.length === 0 && (
         <div className="loading">正在并发查询各站点…</div>
       )}
       {!searching && results.length > 0 && visible.length === 0 && (
-        <div className="empty">该站点没有命中的结果</div>
+        <div className="empty empty--panel">该站点没有命中的结果</div>
       )}
       <ScrollFab />
     </div>

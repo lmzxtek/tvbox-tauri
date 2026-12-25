@@ -1,0 +1,275 @@
+/* ==========================================================================
+   Pages — 各页面的专属布局骨架（只定义结构，视觉细节继承组件与令牌）
+   ========================================================================== */
+
+/* ---------- 首页 ---------- */
+.home-search {
+  width: 280px;
+  flex-shrink: 0;
+}
+
+/* ---------- 分类浏览 ---------- */
+.browse-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+}
+.browse-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+}
+.browse-toolbar__title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+}
+
+/* ---------- 详情页 ---------- */
+.detail-backbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+}
+.detail-hero {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+.detail-hero__poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--cover-bg);
+  display: block;
+}
+.detail-info h2 {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--lh-tight);
+  margin-bottom: var(--sp-3);
+}
+.detail-info__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+}
+.detail-info__tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.detail-info__desc {
+  color: var(--text-muted);
+  font-size: var(--fs-base);
+  line-height: var(--lh-relaxed);
+  margin-bottom: var(--sp-2);
+  max-height: 120px;
+  overflow-y: auto;
+}
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: var(--sp-4);
+}
+.detail-note {
+  color: var(--text-subtle);
+  font-size: var(--fs-base);
+  margin-top: var(--sp-3);
+}
+.src-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+}
+.episodes { margin-top: var(--sp-3); }
+
+/* ---------- 播放页 ---------- */
+.play-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--sp-5);
+  align-items: start;
+}
+.play-main { min-width: 0; }
+.play-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+}
+.play-header__title { font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.playback-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: var(--sp-3) 0;
+}
+.play-note {
+  color: var(--text-subtle);
+  font-size: var(--fs-sm);
+  margin-top: var(--sp-2);
+  line-height: var(--lh-normal);
+}
+.play-side {
+  padding: var(--sp-4);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  position: sticky;
+  top: 0;
+}
+.play-side__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.play-side__meta {
+  color: var(--text-subtle);
+  font-size: var(--fs-sm);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.side-poster {
+  width: 54px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--cover-bg);
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+.source-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.source-toolbar .side-tab-note { min-width: 0; }
+.ai-card {
+  padding: var(--sp-4);
+  margin-top: var(--sp-3);
+}
+.ai-card__header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.ai-card__title { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.ai-card__desc {
+  color: var(--text-muted);
+  font-size: var(--fs-base);
+  margin-top: var(--sp-1);
+}
+.ai-card__body {
+  line-height: var(--lh-relaxed);
+  white-space: pre-wrap;
+  margin-top: var(--sp-3);
+}
+
+/* ---------- 直播 ---------- */
+.live-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--sp-5);
+  height: calc(100vh - 150px);
+  min-height: 420px;
+}
+.live-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--sp-2);
+}
+.live-list__search { margin-bottom: var(--sp-2); flex-shrink: 0; }
+.live-list__body { flex: 1; min-height: 0; overflow-y: auto; }
+.live-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.live-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+}
+.live-meta__title { font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.live-lines {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+}
+
+/* ---------- 本地播放 ---------- */
+.local-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+}
+.local-player-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-2);
+}
+.local-player { margin-bottom: var(--sp-5); }
+.file-list { padding: var(--sp-2); }
+
+/* ---------- 设置 ---------- */
+.settings-page {
+  max-width: none;
+  padding: 0;
+}
+.settings-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--main-pad-x);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.settings-heading { min-width: 0; flex: 1 1 auto; }
+.settings-heading .page-header__desc { margin-top: 2px; }
+.settings-panel {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--main-pad-y) var(--main-pad-x) var(--sp-10);
+}
+
+@media (max-width: 1024px) {
+  .settings-header { flex-direction: column; align-items: stretch; gap: var(--sp-3); }
+  .settings-tabs { align-self: flex-start; }
+}
+
+@media (max-width: 720px) {
+  .home-search { width: 100%; }
+  .detail-hero__poster { max-width: 180px; }
+  .settings-header,
+  .settings-panel { padding-left: var(--main-pad-x); padding-right: var(--main-pad-x); }
+  .settings-tabs { align-self: stretch; justify-content: space-between; }
+  .settings-tab { padding: 0 var(--sp-2); }
+  .live-layout { height: auto; }
+  .live-list { max-height: 280px; }
+}

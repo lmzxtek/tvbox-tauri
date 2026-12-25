@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { api } from "../api";
+import PageHeader from "../components/PageHeader";
+import Icon from "../components/Icon";
 import { useApp } from "../store";
 import { siteKindOk } from "../types";
 import type { SiteConfig } from "../types";
@@ -193,85 +195,95 @@ export default function Sources() {
   const htmlCount = sites.filter((s) => s.kind === "html").length;
 
   return (
-    <div>
-      <div className="row" style={{ marginBottom: 4, flexWrap: "wrap" }}>
-        <h1 className="page-title" style={{ marginBottom: 0 }}>
-          影视源
-        </h1>
-        <div className="spacer" />
-        <button
-          className="btn"
-          disabled={batchRunning}
-          onClick={() => {
-            reloadState();
-            toast("站点列表已刷新", "success");
-          }}
-        >
-          ⟳ 刷新列表
-        </button>
-        <button
-          className="btn"
-          disabled={batchRunning || busyToggles || filtered.length === 0}
-          onClick={() => batchTest(filtered)}
-        >
-          {batchRunning
-            ? `测试中 ${batchDone}/${batchTotal}…`
-            : `✓ 测试当前列表 (${filtered.length})`}
-        </button>
-        <button
-          className="btn"
-          disabled={batchRunning || busyToggles || filtered.length === 0}
-          onClick={() => batchSetEnabled(filtered, true)}
-        >
-          全部启用
-        </button>
-        <button
-          className="btn danger"
-          disabled={batchRunning || busyToggles || filtered.length === 0}
-          onClick={() => batchSetEnabled(filtered, false)}
-        >
-          全部禁用
-        </button>
-      </div>
-      <p className="page-desc">
-        共 {sites.length} 个站点 · 启用 {enabledCount} 个 · 当前列表{" "}
-        {filtered.length} 个；停用的站点不参与聚合搜索与分类浏览，开关状态持久化到订阅配置
-      </p>
+    <div className="page">
+      <PageHeader
+        title="影视源"
+        desc={`共 ${sites.length} 个站点 · 启用 ${enabledCount} 个 · 当前列表 ${filtered.length} 个；停用的站点不参与聚合搜索与分类浏览，开关状态持久化到订阅配置`}
+        actions={
+          <>
+            <button
+              className="btn"
+              disabled={batchRunning}
+              onClick={() => {
+                reloadState();
+                toast("站点列表已刷新", "success");
+              }}
+            >
+              <Icon name="refresh" size="sm" />
+              刷新列表
+            </button>
+            <button
+              className="btn"
+              disabled={batchRunning || busyToggles || filtered.length === 0}
+              onClick={() => batchTest(filtered)}
+            >
+              {batchRunning ? (
+                <Icon name="spinner" size="sm" spin />
+              ) : (
+                <Icon name="check" size="sm" />
+              )}
+              {batchRunning
+                ? `测试中 ${batchDone}/${batchTotal}…`
+                : `测试当前列表 (${filtered.length})`}
+            </button>
+            <button
+              className="btn"
+              disabled={batchRunning || busyToggles || filtered.length === 0}
+              onClick={() => batchSetEnabled(filtered, true)}
+            >
+              全部启用
+            </button>
+            <button
+              className="btn danger"
+              disabled={batchRunning || busyToggles || filtered.length === 0}
+              onClick={() => batchSetEnabled(filtered, false)}
+            >
+              全部禁用
+            </button>
+          </>
+        }
+      />
 
       {/* 筛选行 */}
-      <div className="row" style={{ marginBottom: 14, flexWrap: "wrap" }}>
-        <input
-          className="input"
-          style={{ width: 280 }}
-          placeholder="搜索站点名称 / key / 接口"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <span
+      <div className="filter-bar">
+        <div className="search-field" style={{ width: 280 }}>
+          <Icon name="search" size="sm" />
+          <input
+            className="input"
+            placeholder="搜索站点名称 / key / 接口"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <button
+          type="button"
           className={`chip ${kind === "all" ? "active" : ""}`}
           onClick={() => setKind("all")}
         >
           全部类型 {sites.length}
-        </span>
-        <span
+        </button>
+        <button
+          type="button"
           className={`chip ${kind === "cms" ? "active" : ""}`}
           onClick={() => setKind("cms")}
         >
           苹果CMS {kindOkCount}
-        </span>
-        <span
+        </button>
+        <button
+          type="button"
           className={`chip ${kind === "html" ? "active" : ""}`}
           onClick={() => setKind("html")}
         >
           网页 {htmlCount}
-        </span>
+        </button>
         <div className="spacer" />
-        <span
+        <button
+          type="button"
           className={`chip ${onlyEnabled ? "active" : ""}`}
           onClick={() => setOnlyEnabled((v) => !v)}
         >
           只看已启用
-        </span>
+        </button>
       </div>
 
       {/* 站点列表 */}
@@ -283,16 +295,12 @@ export default function Sources() {
           return (
             <div key={s.key} className="site-row">
               <SiteToggle on={enabled} onClick={() => toggleSite(s)} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="row" style={{ gap: 8 }}>
+              <div className="spacer">
+                <div className="row" style={{ gap: "var(--sp-2)" }}>
                   <span
                     className="site-name"
                     style={{ opacity: ok ? 1 : 0.5 }}
-                    title={
-                      ok
-                        ? s.name
-                        : s.unsupported_reason || "不支持"
-                    }
+                    title={ok ? s.name : s.unsupported_reason || "不支持"}
                   >
                     {s.name}
                   </span>
@@ -307,13 +315,13 @@ export default function Sources() {
                     <span className="kind-tag green">可搜索</span>
                   )}
                 </div>
-                <div className="site-api" title={s.api}>
+                <div className="site-api ellipsis" title={s.api}>
                   {s.key} · {s.api}
                 </div>
               </div>
               <div className="site-speed" title="接口连通测速（GET 探测）">
                 {sp?.testing ? (
-                  <span className="spin">⟳</span>
+                  <Icon name="spinner" size="sm" spin className="subtle" />
                 ) : sp ? (
                   sp.ok ? (
                     <span className="speed-val">
@@ -327,7 +335,9 @@ export default function Sources() {
                     </span>
                   )
                 ) : (
-                  <span style={{ color: "var(--text3)", fontSize: 12 }}>未测</span>
+                  <span className="subtle" style={{ fontSize: "var(--fs-sm)" }}>
+                    未测
+                  </span>
                 )}
               </div>
               <button

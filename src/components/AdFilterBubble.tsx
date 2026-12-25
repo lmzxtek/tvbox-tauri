@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Icon from "./Icon";
 
 export interface AdFilterBubbleData {
   id: number;
@@ -41,7 +42,7 @@ export default function AdFilterBubble({
       aria-live="polite"
     >
       <span className="ad-filter-bubble-icon" aria-hidden="true">
-        ✓
+        <Icon name="check" size="xs" />
       </span>
       <div className="ad-filter-bubble-body">
         <div className="ad-filter-bubble-title">{data.text}</div>
@@ -54,7 +55,7 @@ export default function AdFilterBubble({
         aria-label="关闭提示"
         title="关闭提示"
       >
-        ×
+        <Icon name="close" size="sm" />
       </button>
     </div>
   );

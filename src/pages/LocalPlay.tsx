@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import Player from "../components/Player";
+import PageHeader from "../components/PageHeader";
+import Icon from "../components/Icon";
 import { useApp } from "../store";
 
 const LS_KEY = "tvbox.localFiles";
@@ -60,36 +62,50 @@ export default function LocalPlay() {
   };
 
   return (
-    <div>
-      <h1 className="page-title">本地播放</h1>
-      <p className="page-desc">
-        把本机视频文件交给内置播放器（支持 mp4 / mkv / flv / ts / m3u8 等），列表保存在本机
-      </p>
-
-      <div className="row" style={{ marginBottom: 18 }}>
-        <button className="btn primary" onClick={pick}>
-          添加视频文件
-        </button>
-        {files.length > 0 && (
-          <button className="btn" onClick={() => { setFiles([]); setCurrent(""); }}>
-            清空列表
-          </button>
-        )}
-        <span style={{ color: "var(--text3)", fontSize: 12 }}>
-          共 {files.length} 个文件；可多选批量添加
-        </span>
-      </div>
+    <div className="page">
+      <PageHeader
+        title="本地播放"
+        desc="把本机视频文件交给内置播放器（支持 mp4 / mkv / flv / ts / m3u8 等），列表保存在本机"
+        actions={
+          <>
+            <button className="btn primary" onClick={pick}>
+              <Icon name="plus" size="sm" />
+              添加视频文件
+            </button>
+            {files.length > 0 && (
+              <button
+                className="btn"
+                onClick={() => {
+                  setFiles([]);
+                  setCurrent("");
+                }}
+              >
+                <Icon name="trash" size="sm" />
+                清空列表
+              </button>
+            )}
+          </>
+        }
+      />
 
       {current && (
-        <div style={{ marginBottom: 18 }}>
-          <div className="row" style={{ marginBottom: 8 }}>
+        <div className="local-player">
+          <div className="local-player-head">
+            <Icon name="film" size="sm" />
             <b>正在播放</b>
-            <span style={{ color: "var(--text2)", fontSize: 13 }}>{baseName(current)}</span>
+            <span className="muted ellipsis" style={{ fontSize: "var(--fs-base)" }}>
+              {baseName(current)}
+            </span>
             <button
               className="btn small"
-              onClick={() => navigator.clipboard?.writeText(current).then(() => toast("已复制文件路径", "success"))}
+              onClick={() =>
+                navigator.clipboard
+                  ?.writeText(current)
+                  .then(() => toast("已复制文件路径", "success"))
+              }
               title="复制完整路径，便于外部播放器打开"
             >
+              <Icon name="copy" size="xs" />
               复制路径
             </button>
           </div>
@@ -98,31 +114,30 @@ export default function LocalPlay() {
       )}
 
       {files.length === 0 ? (
-        <div className="empty">还没有添加本地文件，点「添加视频文件」开始</div>
+        <div className="empty empty--panel">还没有添加本地文件，点「添加视频文件」开始</div>
       ) : (
-        <div className="card" style={{ padding: 10 }}>
+        <div className="card file-list">
           {files.map((f) => (
             <div
               key={f}
-              className={`live-channel ${current === f ? "active" : ""}`}
+              className={`list-item ${current === f ? "active" : ""}`}
               onClick={() => setCurrent(f)}
               title={f}
             >
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {baseName(f)}
-              </span>
+              <Icon name="play" size="xs" />
+              <span className="ellipsis">{baseName(f)}</span>
               <span className="spacer" />
-              <span
-                className="lines"
+              <button
+                type="button"
+                className="list-item__action"
                 onClick={(e) => {
                   e.stopPropagation();
                   remove(f);
                 }}
-                style={{ cursor: "pointer" }}
                 title="从列表移除"
               >
                 移除
-              </span>
+              </button>
             </div>
           ))}
         </div>

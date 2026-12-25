@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useApp, useBrowse, useScrollMemory, EMPTY_BROWSE_VIEW } from "../store";
 import PosterCard from "../components/PosterCard";
+import PageHeader from "../components/PageHeader";
+import Icon from "../components/Icon";
 import ScrollFab from "../components/ScrollFab";
 import { siteIsCms, siteKindOk } from "../types";
 import type { SiteConfig } from "../types";
@@ -101,8 +103,10 @@ export default function Browse() {
 
   if (sites.length === 0) {
     return (
-      <div className="empty">
-        当前订阅没有已启用的站点。请到「影视源」启用站点或到「设置」添加订阅。
+      <div className="page">
+        <div className="empty empty--panel">
+          当前订阅没有已启用的站点。请到「影视源」启用站点或到「设置」添加订阅。
+        </div>
       </div>
     );
   }
@@ -110,42 +114,25 @@ export default function Browse() {
   const pages = data?.pagecount ?? 1;
 
   return (
-    <div>
-      <h1 className="page-title">分类浏览</h1>
-      <p className="page-desc">
-        浏览已启用站点的分类与影片；站点启用/测速管理请到「影视源」页
-      </p>
+    <div className="page">
+      <PageHeader
+        title="分类浏览"
+        desc="浏览已启用站点的分类与影片；站点启用/测速管理请到「影视源」页"
+      />
 
-      <div style={{ display: "flex", gap: 20 }}>
+      <div className="browse-layout">
         {/* 站点列表 */}
-        <div
-          className="card"
-          style={{
-            width: 200,
-            flexShrink: 0,
-            padding: 10,
-            maxHeight: "calc(100vh - 190px)",
-            overflowY: "auto",
-          }}
-        >
+        <div className="card panel-list panel-list--sticky" aria-label="站点列表">
           {sites.map((s) => (
             <div
               key={s.key}
-              className={`live-channel ${current === s.key ? "active" : ""}`}
+              className={`list-item ${current === s.key ? "active" : ""}`}
               title={s.name}
               onClick={() => setCurrent(s.key)}
             >
-              <span
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {s.name}
-              </span>
+              <span className="ellipsis">{s.name}</span>
               <span className="spacer" />
-              <span className="lines">
+              <span className="list-item__meta">
                 {s.kind === "cms" || s.kind === "api" ? "CMS" : "网页"}
               </span>
             </div>
@@ -153,10 +140,10 @@ export default function Browse() {
         </div>
 
         {/* 分类 + 列表 */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div>
           {curSite && (
-            <div className="row" style={{ marginBottom: 14 }}>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>{curSite.name}</div>
+            <div className="browse-toolbar">
+              <div className="browse-toolbar__title">{curSite.name}</div>
               <button
                 type="button"
                 className="btn small"
@@ -167,10 +154,15 @@ export default function Browse() {
                   useScrollMemory.getState().reset("/browse");
                 }}
               >
-                {refreshing || loading ? "刷新中…" : "↻ 刷新"}
+                <Icon
+                  name={refreshing || loading ? "spinner" : "refresh"}
+                  size="xs"
+                  spin={refreshing || loading}
+                />
+                {refreshing || loading ? "刷新中…" : "刷新"}
               </button>
               {curSite.kind === "html" && (
-                <span style={{ color: "var(--text3)", fontSize: 12 }}>
+                <span className="section-hint">
                   网页规则站仅支持聚合搜索，不支持分类浏览
                 </span>
               )}
@@ -178,15 +170,16 @@ export default function Browse() {
           )}
 
           {classes.length > 0 && (
-            <div className="row" style={{ flexWrap: "wrap", marginBottom: 16 }}>
+            <div className="filter-bar">
               {classes.map((c) => (
-                <span
+                <button
+                  type="button"
                   key={c.type_id}
                   className={`chip ${classId === c.type_id ? "active" : ""}`}
                   onClick={() => switchClass(c.type_id)}
                 >
                   {c.type_name}
-                </span>
+                </button>
               ))}
             </div>
           )}
@@ -206,28 +199,30 @@ export default function Browse() {
                   />
                 ))}
               </div>
-              <div className="row" style={{ marginTop: 20, justifyContent: "center" }}>
+              <div className="pagination">
                 <button
-                  className="btn"
+                  className="btn small"
                   disabled={page <= 1}
                   onClick={() => switchPage(page - 1)}
                 >
+                  <Icon name="chevron-left" size="xs" />
                   上一页
                 </button>
-                <span style={{ color: "var(--text2)", fontSize: 13 }}>
+                <span>
                   第 {data.page} / {pages} 页 · 共 {data.total} 部
                 </span>
                 <button
-                  className="btn"
+                  className="btn small"
                   disabled={page >= pages}
                   onClick={() => switchPage(page + 1)}
                 >
                   下一页
+                  <Icon name="chevron-right" size="xs" />
                 </button>
               </div>
             </>
           ) : (
-            <div className="empty">暂无内容</div>
+            <div className="empty empty--panel">暂无内容</div>
           )}
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Icon from "./Icon";
 import type { Episode } from "../types";
 
 /** 每 50 集一组 */
@@ -44,13 +45,11 @@ export default function EpisodeGrid({
 
   return (
     <div>
-      {/* 标题行：选集 + 排序切换按钮（紧邻标题右侧）+ 总数 */}
-      <div className="row" style={{ margin: "14px 0 8px", gap: 10, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 14 }}>选集</b>
-        <span
+      <div className="episode-toolbar">
+        <h3>选集</h3>
+        <button
+          type="button"
           className={`chip mini ${desc ? "active" : ""}`}
-          role="button"
-          tabIndex={0}
           aria-pressed={desc}
           title={
             desc
@@ -58,46 +57,30 @@ export default function EpisodeGrid({
               : "当前正序（旧集在前），点击切换为倒序"
           }
           onClick={toggleSort}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              toggleSort();
-            }
-          }}
         >
-          {desc ? "↓ 倒序" : "↑ 正序"}
-        </span>
+          <Icon name="sort" size="xs" />
+          {desc ? "倒序" : "正序"}
+        </button>
         <div className="spacer" />
-        <span style={{ color: "var(--text3)", fontSize: 12 }}>
-          共 {total} 集
-        </span>
+        <span className="section-hint tabular">共 {total} 集</span>
       </div>
 
-      {/* 分组控件独占一行 */}
       {groupCount > 1 && (
-        <div
-          className="episode-groups"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
-            marginBottom: 10,
-          }}
-        >
+        <div className="episode-groups" aria-label="选集分组">
           <span className="section-hint">分组</span>
           {Array.from({ length: groupCount }, (_, gi) => {
             const from = gi * EPISODE_GROUP_SIZE + 1;
             const to = Math.min(total, (gi + 1) * EPISODE_GROUP_SIZE);
             return (
-              <span
+              <button
                 key={gi}
+                type="button"
                 className={`chip mini ${gi === safeGroup ? "active" : ""}`}
                 title={`第 ${from}–${to} 集`}
                 onClick={() => setGroup(gi)}
               >
                 {from}-{to}
-              </span>
+              </button>
             );
           })}
         </div>
@@ -107,14 +90,16 @@ export default function EpisodeGrid({
         {indices.map((ei) => {
           const ep = episodes[ei];
           return (
-            <span
+            <button
               key={ei}
+              type="button"
               className={`ep-btn ${ei === activeIndex ? "active" : ""}`}
               onClick={() => onSelect(ei)}
               title={ep.url}
             >
               {ep.name}
-            </span>
+              {ep.is_web && <span className="web-flag">WEB</span>}
+            </button>
           );
         })}
       </div>

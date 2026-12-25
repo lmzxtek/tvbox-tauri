@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Player from "../components/Player";
 import EpisodeGrid from "../components/EpisodeGrid";
+import Icon from "../components/Icon";
 import { api, openExternal } from "../api";
 import { useApp } from "../store";
 import { isRoomUrl, onlyM3u8Sources } from "../types";
@@ -290,8 +291,8 @@ export default function Play() {
     }
   };
 
-  if (loading) return <div className="loading">加载详情…</div>;
-  if (!detail) return <div className="empty">详情加载失败，请重试</div>;
+  if (loading) return <div className="page"><div className="loading">加载详情…</div></div>;
+  if (!detail) return <div className="page"><div className="empty empty--panel">详情加载失败，请重试</div></div>;
 
   const src = sources[sourceIdx];
   const curEp = src?.episodes[epIdx];
@@ -412,14 +413,15 @@ export default function Play() {
   };
 
   return (
-    <div>
-      <div className="row" style={{ marginBottom: 12 }}>
+    <div className="page">
+      <div className="play-header">
         <button className="btn small" onClick={() => window.history.back()}>
-          ← 返回
+          <Icon name="chevron-left" size="xs" />
+          返回
         </button>
-        <b>{detail.name}</b>
+        <span className="play-header__title">{detail.name}</span>
         {src && (
-          <span style={{ color: "var(--text2)", fontSize: 13 }}>
+          <span className="muted" style={{ fontSize: "var(--fs-base)" }}>
             {src.name}
             {curEp ? ` · ${curEp.name}` : ""}
           </span>
@@ -428,7 +430,7 @@ export default function Play() {
 
       <div className="play-layout">
         {/* 左：内嵌播放器 + 操作 */}
-        <div style={{ minWidth: 0 }}>
+        <div className="play-main">
           {playUrl ? (
             <Player
               url={playUrl}
@@ -439,16 +441,21 @@ export default function Play() {
             />
           ) : (
             <div className="player-box play-idle">
-              <div className="play-idle-hint">在右侧选集列表中点击集数开始播放</div>
+              <div className="play-idle-hint">
+                <Icon name="play" size="lg" />
+                在右侧选集列表中点击集数开始播放
+              </div>
             </div>
           )}
 
-          <div className="row" style={{ marginBottom: 10, flexWrap: "wrap" }}>
+          <div className="playback-toolbar">
             <button className="btn small" onClick={() => stepEpisode(-1)}>
-              ‹ 上一集
+              <Icon name="chevron-left" size="xs" />
+              上一集
             </button>
             <button className="btn small" onClick={() => stepEpisode(1)}>
-              下一集 ›
+              下一集
+              <Icon name="chevron-right" size="xs" />
             </button>
             <div className="spacer" />
             {playUrl && (
@@ -458,9 +465,11 @@ export default function Play() {
                   onClick={() => openExternal(playUrl, toast)}
                   title="用 PotPlayer / VLC / mpv 打开当前直链（命令可在设置页配置）"
                 >
+                  <Icon name="external" size="xs" />
                   外部播放器
                 </button>
                 <button className="btn small" onClick={copyUrl}>
+                  <Icon name="copy" size="xs" />
                   复制地址
                 </button>
               </>
@@ -468,13 +477,14 @@ export default function Play() {
           </div>
 
           {lastEnded && (
-            <div className="field-hint" style={{ marginBottom: 10 }}>
+            <div className="field-hint" style={{ marginBottom: "var(--sp-2)" }}>
               当前线路已全部播放完毕，可切换线路或点击选集重新观看。
             </div>
           )}
 
           {playUrl && (
             <div className="url-row">
+              <Icon name="link" size="sm" className="subtle" />
               <code className="url-text" title={playUrl}>
                 {playUrl}
               </code>
@@ -488,9 +498,10 @@ export default function Play() {
           )}
 
           {/* AI 剧情总结 */}
-          <div className="card ai-card" style={{ marginTop: 12, padding: 14 }}>
-            <div className="row" style={{ marginBottom: curEp ? 6 : 0 }}>
-              <b>AI 剧情总结</b>
+          <div className="card ai-card">
+            <div className="ai-card__header">
+              <Icon name="sparkles" size="sm" style={{ color: "var(--accent)" }} />
+              <span className="ai-card__title">AI 剧情总结</span>
               <div className="spacer" />
               {curEp && (
                 <>
@@ -516,32 +527,22 @@ export default function Play() {
               )}
             </div>
             {curEp && (
-              <div style={{ color: "var(--text2)", fontSize: 13 }}>
+              <div className="ai-card__desc">
                 {curEp.name} · 让 DeepSeek 看一遍这一集
                 {aiBusy && "（首次调用可能需要几十秒）"}
               </div>
             )}
-            {aiText && (
-              <div
-                style={{
-                  lineHeight: 1.8,
-                  whiteSpace: "pre-wrap",
-                  marginTop: 10,
-                }}
-              >
-                {aiText}
-              </div>
-            )}
+            {aiText && <div className="ai-card__body">{aiText}</div>}
           </div>
 
-          <div style={{ color: "#9ca3af", fontSize: 12, marginTop: 8 }}>
+          <div className="play-note">
             点击选集或切换线路后会在当前窗口直接自动播放；观看进度每 8 秒自动保存，也可用外部播放器打开当前地址。
           </div>
         </div>
 
         {/* 右：片源 + 选集 */}
         <div className="card play-side">
-          <div className="row" style={{ marginBottom: 12 }}>
+          <div className="play-side__head">
             {detail.pic ? (
               <img
                 className="side-poster"
@@ -554,18 +555,11 @@ export default function Play() {
             ) : (
               <div className="side-poster" />
             )}
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontWeight: 700,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
+            <div className="spacer">
+              <div className="ellipsis" style={{ fontWeight: "var(--fw-bold)" }}>
                 {detail.name}
               </div>
-              <div style={{ color: "var(--text3)", fontSize: 12, marginTop: 4 }}>
+              <div className="play-side__meta">
                 {src?.name}
                 <br />
                 第 {epIdx >= 0 ? epIdx + 1 : 1} / {totalEp} 集
@@ -634,8 +628,8 @@ export default function Play() {
               aria-labelledby="side-tab-sources"
             >
               {/* 视频源列表：每个视频源单独一行，支持单条/批量测速 */}
-              <div className="row" style={{ marginBottom: 10, gap: 8 }}>
-                <span className="side-tab-note" style={{ marginBottom: 0 }}>
+              <div className="source-toolbar">
+                <span className="side-tab-note">
                   {fromBrowse
                     ? "分类浏览仅显示当前 m3u8 线路，未搜索其它片源"
                     : pool === null
@@ -648,6 +642,7 @@ export default function Play() {
                   disabled={batchTesting || sourceRows.length === 0}
                   onClick={testAllSources}
                 >
+                  {batchTesting && <Icon name="spinner" size="xs" spin />}
                   {batchTesting ? "测速中…" : "全部测速"}
                 </button>
               </div>
@@ -662,7 +657,7 @@ export default function Play() {
                       title={row.testUrl || `${row.siteName} · ${row.lineName}`}
                     >
                       <span className="source-play">
-                        {row.isCur ? "✓" : "▶"}
+                        <Icon name={row.isCur ? "check" : "play"} size="xs" filled={!row.isCur} />
                       </span>
                       <div className="source-main">
                         <div className="source-name">
@@ -673,7 +668,7 @@ export default function Play() {
                       </div>
                       <span className="source-speed">
                         {sp?.testing ? (
-                          <span className="spin">⟳</span>
+                          <Icon name="spinner" size="sm" spin className="subtle" />
                         ) : sp ? (
                           sp.ok ? (
                             <span className="speed-val">
@@ -687,7 +682,7 @@ export default function Play() {
                             </span>
                           )
                         ) : (
-                          <span style={{ color: "var(--text3)", fontSize: 12 }}>
+                          <span className="subtle" style={{ fontSize: "var(--fs-sm)" }}>
                             未测
                           </span>
                         )}

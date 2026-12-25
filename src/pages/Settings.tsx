@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
+import Icon from "../components/Icon";
 import { useApp } from "../store";
 import { siteKindOk, DEFAULT_AD_FILTER } from "../types";
 import type { AdFilterSettings, AppInfo, AppSettings, UpdateCheckResult } from "../types";
@@ -246,8 +247,8 @@ export default function Settings() {
     <div className="settings-page">
       <header className="settings-header">
         <div className="settings-heading">
-          <h1 className="page-title">设置</h1>
-          <p className="page-desc">
+          <h1 className="page-header__title">设置</h1>
+          <p className="page-header__desc">
             配置源、解析接口、播放与界面偏好；支持 TVBox 标准 JSON 与本项目 tvbox-desktop/1 简洁格式
           </p>
         </div>
@@ -278,16 +279,16 @@ export default function Settings() {
       {/* ============ 配置源 ============ */}
       {tab === "sources" && (<>
       <div className="section-title">
-        <b>配置源</b>
+        <h2>配置源</h2>
         <span className="section-hint">
           支持 TVBox A/B、CMS 变体（如 https://sub.zwdk.org/obx1）、LibreTV v2、LunaTV(MoonTV) 订阅格式
         </span>
       </div>
-      <div className="card" style={{ padding: 18, marginBottom: 12 }}>
-        <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}>
+      <div className="card settings-section">
+        <div className="row row--wrap" style={{ marginBottom: "var(--sp-3)" }}>
           <input
             className="input"
-            style={{ flex: 1, minWidth: 320 }}
+            style={{ flex: "1 1 320px" }}
             placeholder="订阅链接，如 https://sub.zwdk.org/obx1 或 https://example.com/config.json"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -297,6 +298,7 @@ export default function Settings() {
             {busy === "url" ? "添加中…" : "添加链接"}
           </button>
           <button className="btn" disabled={busy === "local"} onClick={addLocal}>
+            <Icon name="folder" size="sm" />
             {busy === "local" ? "选择中…" : "选择本地 JSON"}
           </button>
         </div>
@@ -306,16 +308,19 @@ export default function Settings() {
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
         />
-        <div className="row" style={{ marginTop: 10 }}>
+        <div className="row" style={{ marginTop: "var(--sp-2)" }}>
           <button className="btn" disabled={busy === "raw" || !raw.trim()} onClick={addRaw}>
             {busy === "raw" ? "添加中…" : "添加粘贴的配置"}
           </button>
         </div>
       </div>
 
-      <b style={{ display: "block", marginBottom: 12 }}>
-        我的订阅（当前生效配置含 {activeCfg?.sites.length ?? 0} 个站点，其中 {okCount} 个桌面端可用）
-      </b>
+      <div className="section-title">
+        <h2>我的订阅</h2>
+        <span className="section-hint">
+          当前生效配置含 {activeCfg?.sites.length ?? 0} 个站点，其中 {okCount} 个桌面端可用
+        </span>
+      </div>
       {subs.map((s) => {
         const isActive = s.enabled && s.id === activeId;
         const okSites = s.config.sites.filter(siteKindOk).length;
@@ -330,9 +335,9 @@ export default function Settings() {
                 )
               }
             />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="row">
-                <span className="name" style={{ cursor: "pointer" }} onClick={() => renameSub(s.id, s.name)} title="点击重命名">
+            <div className="spacer">
+              <div className="row row--wrap">
+                <span className="name" onClick={() => renameSub(s.id, s.name)} title="点击重命名">
                   {s.name}
                 </span>
                 {isActive && <span className="badge">使用中</span>}
@@ -347,12 +352,10 @@ export default function Settings() {
                 </span>
                 <span className="badge gray">{okSites} 可用</span>
               </div>
-              <div className="url" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.url}>
+              <div className="url ellipsis" title={s.url}>
                 {s.url}
               </div>
-              <div style={{ color: "#9ca3af", fontSize: 12, marginTop: 2 }}>
-                同步：{relTime(s.updated_at)}
-              </div>
+              <div className="field-hint">同步：{relTime(s.updated_at)}</div>
             </div>
             <button
               className="btn small"
@@ -393,12 +396,12 @@ export default function Settings() {
       {(() => {
         const af: AdFilterSettings = { ...DEFAULT_AD_FILTER, ...(draft.ad_filter ?? {}) };
         return (
-          <div className="card" style={{ padding: 18, marginBottom: 12 }}>
+          <div className="card settings-section">
             {/* 主开关 */}
-            <div className="row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
+            <div className="setting-row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>启用广告过滤</div>
-                <div className="field-hint">
+                <div className="setting-row__title">启用广告过滤</div>
+                <div className="setting-row__hint">
                   播放 M3U8 时自动识别并移除广告分段，默认开启；关闭后播放列表保持原样
                 </div>
               </div>
@@ -409,17 +412,17 @@ export default function Settings() {
             </div>
 
             {/* 规则开关 */}
-            <div className="row" style={{ flexWrap: "wrap", gap: 18, marginBottom: 16 }}>
+            <div className="setting-switches" style={{ marginTop: "var(--sp-4)" }}>
               {([
                 ["enable_domain_rule", "域名 / URL 规则", "按广告域名与关键词匹配"],
                 ["enable_structured_rules", "结构化 URL 规则", "按主机名、路径、查询参数匹配"],
                 ["enable_heuristic_rule", "智能分组识别", "按 #EXT-X-DISCONTINUITY 分组识别"],
                 ["strip_discontinuity", "清理 DISCONTINUITY", "移除残留标记避免音频重置"],
               ] as const).map(([key, label, hint]) => (
-                <div key={key} className="row" style={{ gap: 8 }}>
+                <div key={key} className="setting-switch">
                   <Toggle on={af[key]} onClick={() => setAdFilter({ [key]: !af[key] })} />
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 500 }}>{label}</div>
+                    <div className="setting-switch__title">{label}</div>
                     <div className="field-hint">{hint}</div>
                   </div>
                 </div>
@@ -427,46 +430,43 @@ export default function Settings() {
             </div>
 
             {/* 阈值参数 */}
-            <div className="row" style={{ flexWrap: "wrap", gap: 18, marginBottom: 16 }}>
-              <div>
+            <div className="form-grid" style={{ marginTop: "var(--sp-5)" }}>
+              <div className="field">
                 <label className="field-label">广告组最短（秒）</label>
                 <input
                   className="input"
                   type="number"
                   min={0}
                   max={600}
-                  style={{ width: 130 }}
                   value={af.min_ad_duration}
                   onChange={(e) => setAdFilter({ min_ad_duration: Number(e.target.value) || 0 })}
                 />
               </div>
-              <div>
+              <div className="field">
                 <label className="field-label">广告组最长（秒）</label>
                 <input
                   className="input"
                   type="number"
                   min={1}
                   max={3600}
-                  style={{ width: 130 }}
                   value={af.max_ad_duration}
                   onChange={(e) => setAdFilter({ max_ad_duration: Number(e.target.value) || 1 })}
                 />
               </div>
-              <div>
+              <div className="field">
                 <label className="field-label">广告组最多分段</label>
                 <input
                   className="input"
                   type="number"
                   min={1}
                   max={500}
-                  style={{ width: 130 }}
                   value={af.max_consecutive_ad_segments}
                   onChange={(e) =>
                     setAdFilter({ max_consecutive_ad_segments: Number(e.target.value) || 1 })
                   }
                 />
               </div>
-              <div>
+              <div className="field">
                 <label className="field-label">删除占比上限</label>
                 <input
                   className="input"
@@ -474,7 +474,6 @@ export default function Settings() {
                   step={0.05}
                   min={0.05}
                   max={1}
-                  style={{ width: 130 }}
                   value={af.max_removal_ratio}
                   onChange={(e) => setAdFilter({ max_removal_ratio: Number(e.target.value) || 0.35 })}
                 />
@@ -483,36 +482,33 @@ export default function Settings() {
             </div>
 
             {/* 自定义规则 */}
-            <div style={{ marginBottom: 12 }}>
+            <div className="field" style={{ marginTop: "var(--sp-5)" }}>
               <label className="field-label">自定义广告域名 / 关键词（每行一条，优先于白名单）</label>
               <textarea
-                className="input"
+                className="input input--mono"
                 rows={3}
                 placeholder={"ad-cdn.example.com\n/insert-ad/"}
-                style={{ width: "100%", resize: "vertical", fontFamily: "monospace" }}
                 value={adDomainsText}
                 onChange={(e) => setAdDomainsText(e.target.value)}
               />
             </div>
-            <div style={{ marginBottom: 14 }}>
+            <div className="field" style={{ marginTop: "var(--sp-3)" }}>
               <label className="field-label">自定义白名单域名（每行一条，保护正常源站）</label>
               <textarea
-                className="input"
+                className="input input--mono"
                 rows={3}
                 placeholder={"my-cdn.example.com"}
-                style={{ width: "100%", resize: "vertical", fontFamily: "monospace" }}
                 value={safeDomainsText}
                 onChange={(e) => setSafeDomainsText(e.target.value)}
               />
             </div>
 
             {/* 远程规则 */}
-            <div className="row" style={{ flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
-              <div style={{ flex: 1, minWidth: 260 }}>
+            <div className="row row--wrap" style={{ alignItems: "flex-end", marginTop: "var(--sp-4)", gap: "var(--sp-3)" }}>
+              <div className="field" style={{ flex: "1 1 260px" }}>
                 <label className="field-label">远程规则地址（仅允许 https）</label>
                 <input
                   className="input"
-                  style={{ width: "100%" }}
                   placeholder="https://example.com/ad-rules.json"
                   value={af.remote_rules_url}
                   onChange={(e) => setAdFilter({ remote_rules_url: e.target.value })}
@@ -529,13 +525,14 @@ export default function Settings() {
                 {busy === "adrules" ? "更新中…" : "立即更新规则"}
               </button>
             </div>
-            <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
-              <Toggle
-                on={af.auto_update_rules}
-                onClick={() => setAdFilter({ auto_update_rules: !af.auto_update_rules })}
-              />
-              <span style={{ fontSize: 13 }}>启动时自动刷新远程规则</span>
-              <div className="spacer" />
+            <div className="setting-row" style={{ marginTop: "var(--sp-3)" }}>
+              <div className="row">
+                <Toggle
+                  on={af.auto_update_rules}
+                  onClick={() => setAdFilter({ auto_update_rules: !af.auto_update_rules })}
+                />
+                <span>启动时自动刷新远程规则</span>
+              </div>
               <button
                 className="btn"
                 onClick={() => {
@@ -550,7 +547,7 @@ export default function Settings() {
             {(af.remote_ad_domains.length > 0 ||
               af.remote_safe_domains.length > 0 ||
               af.remote_force_ad_domains.length > 0) && (
-              <div className="field-hint" style={{ marginTop: 10 }}>
+              <div className="field-hint" style={{ marginTop: "var(--sp-2)" }}>
                 已载入远程规则：广告域名 {af.remote_ad_domains.length} 条、白名单{" "}
                 {af.remote_safe_domains.length} 条、强制广告 {af.remote_force_ad_domains.length} 条
               </div>
@@ -563,27 +560,27 @@ export default function Settings() {
       {/* ============ 解析接口 ============ */}
       {tab === "parses" && (<>
       <div className="section-title">
-        <b>解析接口</b>
+        <h2>解析接口</h2>
         <span className="section-hint">{activeCfg?.parses?.length ?? 0} 条</span>
       </div>
-      <div className="card" style={{ padding: 18, marginBottom: 12 }}>
-        <div style={{ color: "#6b7280", fontSize: 13, lineHeight: 1.7 }}>
+      <div className="card settings-section">
+        <div className="field-hint" style={{ marginBottom: "var(--sp-3)" }}>
           这里列出当前激活订阅的 <code>parses</code> 解析接口，可逐条测试连通性。
           播放页已改为直接播放剧集地址，不再自动嗅探网页或弹出嗅探窗口；如需外部解析，可复制地址自行处理。
         </div>
         {(activeCfg?.parses?.length ?? 0) === 0 ? (
-          <div className="empty" style={{ marginTop: 12 }}>
+          <div className="empty">
             当前订阅没有解析接口。如果你的 TVBox 订阅里有 parses 字段，刷新订阅后会自动出现在这里。
           </div>
         ) : (
           activeCfg!.parses.map((p, i) => (
-            <div className="card sub-item" key={i} style={{ marginTop: 10 }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="row">
+            <div className="card sub-item" key={i}>
+              <div className="spacer">
+                <div className="row row--wrap">
                   <span className="name">{p.name || `接口 ${i + 1}`}</span>
                   <span className="badge gray">第 {i + 1} 顺位</span>
                 </div>
-                <div className="url" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={p.url}>
+                <div className="url ellipsis" title={p.url}>
                   {p.url}
                 </div>
               </div>
@@ -613,43 +610,40 @@ export default function Settings() {
       {/* ============ 通用 ============ */}
       {tab === "general" && (<>
       <div className="section-title">
-        <b>通用</b>
+        <h2>通用</h2>
         <span className="section-hint">修改后点击底部「保存设置」生效</span>
       </div>
       {draft && (
-        <div className="card" style={{ padding: 18, marginBottom: 12 }}>
-          <div className="row" style={{ flexWrap: "wrap", gap: 18, marginBottom: 14 }}>
-            <div>
+        <div className="card settings-section">
+          <div className="form-grid" style={{ marginBottom: "var(--sp-5)" }}>
+            <div className="field">
               <label className="field-label">聚合搜索并发数（1–32）</label>
               <input
                 className="input"
                 type="number"
                 min={1}
                 max={32}
-                style={{ width: 160 }}
                 value={draft.search_concurrency}
                 onChange={(e) => set({ search_concurrency: Number(e.target.value) || 8 })}
               />
               <div className="field-hint">同时请求的站点数，过大可能被部分站点限流</div>
             </div>
-            <div>
+            <div className="field">
               <label className="field-label">请求超时（秒）</label>
               <input
                 className="input"
                 type="number"
                 min={1}
                 max={120}
-                style={{ width: 160 }}
                 value={draft.request_timeout}
                 onChange={(e) => set({ request_timeout: Number(e.target.value) || 20 })}
               />
               <div className="field-hint">单站点搜索/详情请求的最长等待</div>
             </div>
-            <div>
+            <div className="field">
               <label className="field-label">界面密度</label>
               <select
                 className="input"
-                style={{ width: 200 }}
                 value={draft.density}
                 onChange={(e) => set({ density: e.target.value })}
               >
@@ -657,11 +651,10 @@ export default function Settings() {
                 <option value="compact">紧凑（信息更多）</option>
               </select>
             </div>
-            <div>
+            <div className="field">
               <label className="field-label">界面主题</label>
               <select
                 className="input"
-                style={{ width: 200 }}
                 value={draft.theme === "light" ? "light" : "dark"}
                 onChange={(e) => set({ theme: e.target.value })}
               >
@@ -670,66 +663,69 @@ export default function Settings() {
               </select>
               <div className="field-hint">保存后立即生效，窗口标题栏颜色同步切换</div>
             </div>
-            <div>
+            <div className="field">
               <label className="field-label">强调色</label>
               <div className="row">
                 <input
                   type="color"
-                  style={{ width: 42, height: 34, border: "1px solid var(--border)", borderRadius: 8, background: "var(--card)" }}
+                  className="color-picker"
                   value={draft.accent}
                   onChange={(e) => set({ accent: e.target.value })}
                 />
-                <span style={{ fontSize: 13, color: "var(--text2)" }}>{draft.accent}</span>
+                <span className="muted" style={{ fontSize: "var(--fs-base)" }}>{draft.accent}</span>
               </div>
             </div>
           </div>
 
-          <label className="field-label">更新地址（检查更新用）</label>
-          <input
-            className="input"
-            style={{ marginBottom: 6 }}
-            placeholder="留空 = 不检查；填一个返回版本信息的 http(s) 地址"
-            value={draft.update_url}
-            onChange={(e) => set({ update_url: e.target.value })}
-          />
-          <div className="field-hint" style={{ marginBottom: 14 }}>
-            支持 JSON <code>{'{"version":"1.7.0","notes":"修复xxx","url":"下载页"}'}</code> 或纯文本版本号（如 1.7.0）。也可直接编辑 settings.json 的 update_url 字段。保存后到「关于」点「检查更新」。
+          <div className="field" style={{ marginBottom: "var(--sp-4)" }}>
+            <label className="field-label">更新地址（检查更新用）</label>
+            <input
+              className="input"
+              placeholder="留空 = 不检查；填一个返回版本信息的 http(s) 地址"
+              value={draft.update_url}
+              onChange={(e) => set({ update_url: e.target.value })}
+            />
+            <div className="field-hint">
+              支持 JSON <code>{'{"version":"1.7.0","notes":"修复xxx","url":"下载页"}'}</code> 或纯文本版本号（如 1.7.0）。也可直接编辑 settings.json 的 update_url 字段。保存后到「关于」点「检查更新」。
+            </div>
           </div>
 
-          <div className="row" style={{ marginBottom: 14 }}>
+          <div className="setting-row">
+            <div>
+              <div className="setting-row__title">搜索结果过滤解说</div>
+              <div className="setting-row__hint">
+                采集站常把「XX解说」「一口气看完」和正片放一起，开启后自动挡掉
+              </div>
+            </div>
             <Toggle
               on={draft.hide_commentary}
               onClick={() => set({ hide_commentary: !draft.hide_commentary })}
             />
-            <div>
-              <b style={{ fontSize: 14 }}>搜索结果过滤解说</b>
-              <div className="field-hint">
-                采集站常把「XX解说」「一口气看完」和正片放一起，开启后自动挡掉
-              </div>
+          </div>
+
+          <div className="field" style={{ marginTop: "var(--sp-4)" }}>
+            <label className="field-label">User-Agent（部分站点会校验，异常时可恢复默认）</label>
+            <textarea
+              className="input"
+              placeholder="留空使用内置默认 UA"
+              value={draft.ua}
+              onChange={(e) => set({ ua: e.target.value })}
+            />
+          </div>
+
+          <div className="field" style={{ marginTop: "var(--sp-4)" }}>
+            <label className="field-label">外部播放器命令</label>
+            <input
+              className="input"
+              placeholder="留空则自动探测 PotPlayer / VLC / mpv"
+              value={draft.ext_player}
+              onChange={(e) => set({ ext_player: e.target.value })}
+            />
+            <div className="field-hint">
+              参数模板用 <code>{"{url}"}</code> 代表播放地址，多个参数用空格分隔，例如 <code>--fullscreen {"{url}"}</code>
             </div>
           </div>
-
-          <label className="field-label">User-Agent（部分站点会校验，异常时可恢复默认）</label>
-          <textarea
-            className="input"
-            style={{ marginBottom: 14 }}
-            placeholder="留空使用内置默认 UA"
-            value={draft.ua}
-            onChange={(e) => set({ ua: e.target.value })}
-          />
-
-          <label className="field-label">外部播放器命令</label>
-          <input
-            className="input"
-            style={{ marginBottom: 6 }}
-            placeholder="留空则自动探测 PotPlayer / VLC / mpv"
-            value={draft.ext_player}
-            onChange={(e) => set({ ext_player: e.target.value })}
-          />
-          <div className="field-hint" style={{ marginBottom: 8 }}>
-            参数模板用 <code>{"{url}"}</code> 代表播放地址，多个参数用空格分隔，例如 <code>--fullscreen {"{url}"}</code>
-          </div>
-          <div className="row" style={{ marginBottom: 4 }}>
+          <div className="row" style={{ marginTop: "var(--sp-2)" }}>
             <button
               className="btn small"
               onClick={async () => {
@@ -744,7 +740,7 @@ export default function Settings() {
               检测本机播放器
             </button>
             {detected && (
-              <span style={{ fontSize: 13, color: "#6b7280" }}>
+              <span className="muted" style={{ fontSize: "var(--fs-base)" }}>
                 {detected.length === 0 ? "未检测到已知播放器，请手动填写命令" : `检测到 ${detected.length} 个：${detected.join("；")}`}
               </span>
             )}
@@ -756,43 +752,45 @@ export default function Settings() {
       {/* ============ AI 总结 ============ */}
       {tab === "ai" && (<>
       <div className="section-title">
-        <b>AI 总结</b>
+        <h2>AI 总结</h2>
         <span className="section-hint">
           {draft?.ai.api_key ? "已配置 API Key" : "还没配置 API Key"}
         </span>
       </div>
       {draft && (
-        <div className="card" style={{ padding: 18, marginBottom: 12 }}>
-          <label className="field-label">DeepSeek API Key（兼容任何 OpenAI 格式服务）</label>
-          <div className="row" style={{ marginBottom: 6 }}>
-            <input
-              className="input"
-              style={{ flex: 1, minWidth: 320 }}
-              type={showKey ? "text" : "password"}
-              placeholder="sk-…"
-              value={draft.ai.api_key}
-              onChange={(e) => set({ ai: { ...draft.ai, api_key: e.target.value } })}
-            />
-            <button className="btn small" onClick={() => setShowKey((v) => !v)}>
-              {showKey ? "隐藏" : "显示"}
-            </button>
-          </div>
-          <div className="field-hint" style={{ marginBottom: 14 }}>
-            在 platform.deepseek.com 的「API keys」里创建。只保存在本机 settings.json，不会上传到任何地方。
+        <div className="card settings-section">
+          <div className="field">
+            <label className="field-label">DeepSeek API Key（兼容任何 OpenAI 格式服务）</label>
+            <div className="row">
+              <input
+                className="input"
+                style={{ flex: "1 1 320px" }}
+                type={showKey ? "text" : "password"}
+                placeholder="sk-…"
+                value={draft.ai.api_key}
+                onChange={(e) => set({ ai: { ...draft.ai, api_key: e.target.value } })}
+              />
+              <button className="btn small" onClick={() => setShowKey((v) => !v)}>
+                <Icon name={showKey ? "eye-off" : "eye"} size="xs" />
+                {showKey ? "隐藏" : "显示"}
+              </button>
+            </div>
+            <div className="field-hint">
+              在 platform.deepseek.com 的「API keys」里创建。只保存在本机 settings.json，不会上传到任何地方。
+            </div>
           </div>
 
-          <div className="row" style={{ flexWrap: "wrap", gap: 18, marginBottom: 14 }}>
-            <div>
+          <div className="form-grid" style={{ marginTop: "var(--sp-4)" }}>
+            <div className="field">
               <label className="field-label">模型</label>
               <input
                 className="input"
-                style={{ width: 220 }}
                 placeholder="deepseek-flash"
                 value={draft.ai.model}
                 onChange={(e) => set({ ai: { ...draft.ai, model: e.target.value } })}
               />
             </div>
-            <div style={{ flex: 1, minWidth: 280 }}>
+            <div className="field">
               <label className="field-label">接口地址</label>
               <input
                 className="input"
@@ -804,15 +802,7 @@ export default function Settings() {
             </div>
           </div>
 
-          <div
-            style={{
-              background: "var(--accent-soft)",
-              borderRadius: 10,
-              padding: "10px 14px",
-              fontSize: 13,
-              color: "#374151",
-            }}
-          >
+          <div className="ai-note" style={{ marginTop: "var(--sp-4)" }}>
             点播放页的「AI 总结本集」时，会把片名、集名、类型、年份、演员和站点简介发给模型，用来生成这一集的剧情梗概。不会发送播放地址，也不会在后台自动调用。
           </div>
         </div>
@@ -822,63 +812,66 @@ export default function Settings() {
       {/* ============ 关于 ============ */}
       {tab === "about" && (<>
       <div className="section-title">
-        <b>关于</b>
+        <h2>关于</h2>
         <span className="section-hint">版本、配置文件位置与更新检查</span>
       </div>
-      <div className="card" style={{ padding: 18, marginBottom: 12 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+      <div className="card settings-section">
+        <table className="about-table">
           <tbody>
             <tr>
               <td className="about-key">当前版本</td>
               <td className="about-val">
-                <b>{appInfo?.version ?? "…"}</b>
-                <button
-                  className="btn small"
-                  style={{ marginLeft: 12 }}
-                  disabled={checking}
-                  onClick={runCheckUpdate}
-                >
-                  {checking ? "检查中…" : "检查更新"}
-                </button>
-                {updateResult?.hasUpdate && (
+                <div className="row row--wrap">
+                  <b>{appInfo?.version ?? "…"}</b>
                   <button
-                    className="btn small primary"
-                    style={{ marginLeft: 8 }}
-                    onClick={() =>
-                      api
-                        .openInBrowser(updateResult.downloadUrl || updateResult.checkedFrom)
-                        .catch((e) => toast(String(e), "error"))
-                    }
+                    className="btn small"
+                    disabled={checking}
+                    onClick={runCheckUpdate}
                   >
-                    打开下载页
+                    {checking && <Icon name="spinner" size="xs" spin />}
+                    {checking ? "检查中…" : "检查更新"}
                   </button>
-                )}
+                  {updateResult?.hasUpdate && (
+                    <button
+                      className="btn small primary"
+                      onClick={() =>
+                        api
+                          .openInBrowser(updateResult.downloadUrl || updateResult.checkedFrom)
+                          .catch((e) => toast(String(e), "error"))
+                      }
+                    >
+                      打开下载页
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
             <tr>
               <td className="about-key">数据目录</td>
               <td className="about-val">
-                <span style={{ wordBreak: "break-all" }}>{appInfo?.dataDir ?? "…"}</span>
-                {appInfo?.portable && (
-                  <span className="badge" style={{ marginLeft: 8 }}>
-                    便携模式（程序目录 data 文件夹）
-                  </span>
-                )}
-                <button
-                  className="btn small"
-                  style={{ marginLeft: 10 }}
-                  onClick={() =>
-                    api.openDataDir().catch((e) => toast(String(e), "error"))
-                  }
-                >
-                  打开目录
-                </button>
+                <div className="row row--wrap">
+                  <span style={{ wordBreak: "break-all" }}>{appInfo?.dataDir ?? "…"}</span>
+                  {appInfo?.portable && (
+                    <span className="badge">
+                      便携模式（程序目录 data 文件夹）
+                    </span>
+                  )}
+                  <button
+                    className="btn small"
+                    onClick={() =>
+                      api.openDataDir().catch((e) => toast(String(e), "error"))
+                    }
+                  >
+                    <Icon name="folder" size="xs" />
+                    打开目录
+                  </button>
+                </div>
               </td>
             </tr>
             <tr>
               <td className="about-key">配置文件</td>
               <td className="about-val">
-                <div style={{ lineHeight: 1.8, fontSize: 13 }}>
+                <div className="field-hint" style={{ lineHeight: "var(--lh-relaxed)" }}>
                   <div>
                     <code>subscriptions.json</code> —— 订阅与站点配置（可在「数据目录」里直接编辑，改完点下面的「重新加载配置」）
                   </div>
@@ -889,17 +882,17 @@ export default function Settings() {
                     <code>favorites.json</code> / <code>history.json</code> —— 收藏与观看历史
                   </div>
                 </div>
-                <button
-                  className="btn small"
-                  style={{ marginTop: 8 }}
-                  disabled={reloadingCfg}
-                  onClick={doReloadCfg}
-                >
-                  {reloadingCfg ? "重载中…" : "重新加载配置"}
-                </button>
-                <span style={{ color: "var(--text3)", fontSize: 12, marginLeft: 10 }}>
-                  手动修改配置文件后无需重启，点此立即生效
-                </span>
+                <div className="row row--wrap" style={{ marginTop: "var(--sp-2)" }}>
+                  <button
+                    className="btn small"
+                    disabled={reloadingCfg}
+                    onClick={doReloadCfg}
+                  >
+                    <Icon name="refresh" size="xs" />
+                    {reloadingCfg ? "重载中…" : "重新加载配置"}
+                  </button>
+                  <span className="field-hint">手动修改配置文件后无需重启，点此立即生效</span>
+                </div>
               </td>
             </tr>
             <tr>
@@ -917,26 +910,22 @@ export default function Settings() {
 
         {/* 检查更新结果 */}
         {updateErr && (
-          <div style={{ color: "var(--danger)", fontSize: 13, marginTop: 10 }}>
+          <div className="search-error" style={{ marginTop: "var(--sp-3)", marginBottom: 0 }}>
+            <Icon name="alert" size="sm" />
             检查更新失败：{updateErr}
           </div>
         )}
         {updateResult && !updateErr && (
-          <div
-            className="card"
-            style={{ marginTop: 12, padding: "12px 14px", background: "var(--accent-soft)", borderColor: "transparent" }}
-          >
+          <div className="update-banner">
             {updateResult.hasUpdate ? (
-              <div style={{ lineHeight: 1.8 }}>
+              <div>
                 <b>
                   发现新版本 {updateResult.latest}（当前 {updateResult.current}）
                 </b>
                 {updateResult.notes && (
-                  <div style={{ fontSize: 13, marginTop: 4, whiteSpace: "pre-wrap" }}>
-                    {updateResult.notes}
-                  </div>
+                  <div style={{ whiteSpace: "pre-wrap" }}>{updateResult.notes}</div>
                 )}
-                <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 4 }}>
+                <div className="field-hint">
                   请到下载页获取新版安装包；更新地址：{updateResult.checkedFrom}
                 </div>
               </div>
@@ -948,7 +937,7 @@ export default function Settings() {
           </div>
         )}
 
-        <div className="field-hint" style={{ marginTop: 10 }}>
+        <div className="field-hint" style={{ marginTop: "var(--sp-3)" }}>
           本软件是纯粹的空壳播放器，不内置、不提供、不分发任何影视内容。请自行添加合法的配置源。
         </div>
       </div>
@@ -956,7 +945,7 @@ export default function Settings() {
 
       {/* 广告过滤 / 通用 / AI 总结 共用同一份草稿，保存操作仅在可编辑选项卡显示 */}
       {draft && (tab === "adfilter" || tab === "general" || tab === "ai") && (
-        <div className="row" style={{ marginBottom: 8 }}>
+        <div className="form-actions">
           <button className="btn primary" disabled={busy === "save"} onClick={saveAll}>
             {busy === "save" ? "保存中…" : "保存设置"}
           </button>

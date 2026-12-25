@@ -1,19 +1,7 @@
 // 右下角快捷滚动图标按钮（回到顶部 / 回到底部）
-//
-// 设计规范：
-// - 图标形式：纯线条 SVG 方向箭头（stroke-width 2，圆角端点），无文字；
-//   title / aria-label 提供中文提示与无障碍语义。
-// - 尺寸：桌面 36×36px 圆形、图标 16×16px；≤1024px 34×34px；≤720px 32×32px、图标 14×14px。
-// - 透明度：默认 opacity 0.78（0.70–0.85 区间），背景半透明 + 8px 毛玻璃；
-//   悬停 1，按下 0.88，以减轻对列表内容的遮挡。
-// - 反馈：悬停上浮 2px、主题色描边/图标与阴影加深；按下缩放 0.92；
-//   键盘聚焦显示焦点环；出现时 0.18s 淡入。
-// - 显隐条件：仅当滚动容器可滚动（超出 > 240px）时；
-//   「回到顶部」在 scrollTop > 240px 显示，「回到底部」在距底 > 240px 显示，
-//   通过 scroll / resize / ResizeObserver 实时同步，到达边界后自动隐藏。
-// - 适配：position: fixed 脱离文档流，容器 pointer-events: none 仅按钮可点，
-//   不阻断列表点击；右下角边距随屏幕尺寸收缩。
+// 统一使用 Icon 线性图标（24×24 网格、1.8 描边）；仅当容器可滚动且距边界 > threshold 时显示。
 import { useEffect, useState } from "react";
+import Icon from "./Icon";
 
 interface Props {
   /** 滚动容器选择器，默认主内容区 */
@@ -21,20 +9,6 @@ interface Props {
   /** 距顶/底超过多少像素才显示对应按钮 */
   threshold?: number;
 }
-
-const ARROW_UP = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 19V5" />
-    <path d="M5 12l7-7 7 7" />
-  </svg>
-);
-
-const ARROW_DOWN = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 5v14" />
-    <path d="M19 12l-7 7-7-7" />
-  </svg>
-);
 
 export default function ScrollFab({
   containerSelector = ".main",
@@ -101,7 +75,7 @@ export default function ScrollFab({
             smoothJump(false);
           }}
         >
-          {ARROW_UP}
+          <Icon name="chevron-up" />
         </button>
       )}
       {vis.bottom && (
@@ -115,7 +89,7 @@ export default function ScrollFab({
             smoothJump(true);
           }}
         >
-          {ARROW_DOWN}
+          <Icon name="chevron-down" />
         </button>
       )}
     </div>

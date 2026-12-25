@@ -10,7 +10,7 @@ import { useApp, useScrollMemory } from "./store";
 import { api } from "./api";
 import { useHorizontalScroll } from "./lib/useHorizontalScroll";
 import Sidebar from "./components/Sidebar";
-import AlwaysOnTopButton from "./components/AlwaysOnTopButton";
+import Icon from "./components/Icon";
 import Home from "./pages/Home";
 import Browse from "./pages/Browse";
 import Sources from "./pages/Sources";
@@ -84,7 +84,6 @@ export default function App() {
     <HashRouter>
       <div className="app">
         <Sidebar />
-        <AlwaysOnTopButton />
         <main className="main">
           <ScrollMemory />
           <Routes>
@@ -102,10 +101,20 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
-        <div className="toast-wrap">
+        <div className="toast-wrap" aria-live="polite">
           {toasts.map((t) => (
             <div key={t.id} className={`toast toast-${t.kind}`}>
-              {t.text}
+              <Icon
+                name={
+                  t.kind === "error"
+                    ? "alert"
+                    : t.kind === "success"
+                      ? "check"
+                      : "info"
+                }
+                size="sm"
+              />
+              <span>{t.text}</span>
             </div>
           ))}
         </div>

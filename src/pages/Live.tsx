@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Player from "../components/Player";
+import PageHeader from "../components/PageHeader";
+import Icon from "../components/Icon";
 import { api, EVENTS, onEvent, openExternal } from "../api";
 import { useApp } from "../store";
 import { isRoomUrl } from "../types";
@@ -98,63 +100,67 @@ export default function Live() {
   const kw = filter.trim().toLowerCase();
 
   return (
-    <div>
-      <h1 className="page-title">直播电视</h1>
-      <p className="page-desc">
-        m3u / txt 直播源自动解析，同名频道多线路合并；虎牙/抖音房间号自动换取直播流
-      </p>
+    <div className="page">
+      <PageHeader
+        title="直播电视"
+        desc="m3u / txt 直播源自动解析，同名频道多线路合并；虎牙/抖音房间号自动换取直播流"
+      />
 
       {loading ? (
         <div className="loading">正在拉取直播频道…</div>
       ) : groups.length === 0 ? (
-        <div className="empty">
+        <div className="empty empty--panel">
           当前订阅没有可用的直播频道。请到「设置」更换订阅或检查直播源地址。
         </div>
       ) : (
         <div className="live-layout">
           {/* 频道列表 */}
           <div className="card live-list" ref={listRef}>
-            <input
-              className="input"
-              style={{ width: "100%", marginBottom: 8 }}
-              placeholder="搜索频道…"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-            {groups.map((g, gi) => {
-              const channels = kw
-                ? g.channels.filter((c) => c.name.toLowerCase().includes(kw))
-                : g.channels;
-              if (kw && channels.length === 0) return null;
-              return (
-                <div key={g.group + gi}>
-                  <div className="live-group-title">
-                    {g.group}（{channels.length}）
-                  </div>
-                  {channels.map((c, ci) => (
-                    <div
-                      key={c.name + ci}
-                      className={`live-channel ${
-                        curChannel &&
-                        curChannel.g === gi &&
-                        groups[gi].channels[ci]?.name === c.name
-                          ? "active"
-                          : ""
-                      }`}
-                      onClick={() => selectChannel(gi, ci)}
-                    >
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {c.name}
-                      </span>
-                      <span className="spacer" />
-                      {c.lines.length > 1 && (
-                        <span className="lines">{c.lines.length} 线路</span>
-                      )}
+            <div className="search-field live-list__search">
+              <Icon name="search" size="sm" />
+              <input
+                className="input"
+                placeholder="搜索频道…"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </div>
+            <div className="live-list__body">
+              {groups.map((g, gi) => {
+                const channels = kw
+                  ? g.channels.filter((c) => c.name.toLowerCase().includes(kw))
+                  : g.channels;
+                if (kw && channels.length === 0) return null;
+                return (
+                  <div key={g.group + gi}>
+                    <div className="live-group-title">
+                      {g.group}（{channels.length}）
                     </div>
-                  ))}
-                </div>
-              );
-            })}
+                    {channels.map((c, ci) => (
+                      <div
+                        key={c.name + ci}
+                        className={`list-item ${
+                          curChannel &&
+                          curChannel.g === gi &&
+                          groups[gi].channels[ci]?.name === c.name
+                            ? "active"
+                            : ""
+                        }`}
+                        onClick={() => selectChannel(gi, ci)}
+                      >
+                        <span className="ellipsis">{c.name}</span>
+                        <span className="spacer" />
+                        {c.lines.length > 1 && (
+                          <span className="list-item__meta">
+                            {c.lines.length} 线路
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* 播放区 */}
@@ -162,22 +168,20 @@ export default function Live() {
             {playUrl ? (
               <Player url={playUrl} />
             ) : (
-              <div
-                className="card"
-                style={{ aspectRatio: "16/9", display: "flex", alignItems: "center", justifyContent: "center", color: "#9ca3af" }}
-              >
-                左侧选择频道开始播放
+              <div className="player-box player-idle">
+                <div className="play-idle-hint">
+                  <Icon name="tv" size="lg" />
+                  左侧选择频道开始播放
+                </div>
               </div>
             )}
 
             {ch && (
               <div>
-                <div className="row" style={{ marginTop: 12 }}>
-                  <b style={{ fontSize: 15 }}>{ch.name}</b>
+                <div className="live-meta">
+                  <span className="live-meta__title">{ch.name}</span>
                   {lines.length > 1 && (
-                    <span style={{ color: "#6b7280", fontSize: 12 }}>
-                      {lines.length} 条线路
-                    </span>
+                    <span className="section-hint">{lines.length} 条线路</span>
                   )}
                   <div className="spacer" />
                   <button
@@ -186,9 +190,11 @@ export default function Live() {
                     onClick={() => playUrl && openExternal(playUrl, toast)}
                     title="用 PotPlayer / VLC / mpv 打开当前直播流"
                   >
+                    <Icon name="external" size="xs" />
                     外部播放
                   </button>
                   <button className="btn small" disabled={testing} onClick={speedTest}>
+                    {testing && <Icon name="spinner" size="xs" spin />}
                     {testing ? "测速中…" : "线路测速"}
                   </button>
                 </div>
@@ -197,22 +203,22 @@ export default function Live() {
                   {lines.map((u, i) => {
                     const sp = speeds[u];
                     return (
-                      <span
+                      <button
+                        type="button"
                         key={i}
                         className={`chip ${i === curLine ? "active" : ""}`}
                         onClick={() => setCurLine(i)}
-                        style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}
+                        style={{ maxWidth: 220 }}
                         title={u}
                       >
-                        线路 {i + 1}
+                        <span className="ellipsis">线路 {i + 1}</span>
                         {sp && (
                           <span className={`speed-tag ${i === curLine ? "" : sp.ok ? "speed-ok" : "speed-bad"}`}>
-                            {" "}
                             {sp.ok ? `${sp.delay_ms}ms` : "失败"}
                           </span>
                         )}
-                        {isRoomUrl(u) && <span className="speed-tag"> 房间</span>}
-                      </span>
+                        {isRoomUrl(u) && <span className="speed-tag">房间</span>}
+                      </button>
                     );
                   })}
                 </div>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import Icon from "./Icon";
 import type { VideoCard, HistoryItem } from "../types";
 
 interface Props {
@@ -52,7 +53,7 @@ export default function PosterCard({
             }}
           />
         ) : (
-          <div className="cover-empty">▶</div>
+          <div className="cover-empty"><Icon name="play" /></div>
         )}
         {card.remarks && <span className="remarks-badge">{card.remarks}</span>}
         {showSite && <span className="site-badge">{card.site_name}</span>}

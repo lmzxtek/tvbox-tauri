@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useApp } from "../store";
+import Icon from "./Icon";
 
-/** 右上角浮动窗口置顶按钮：position: fixed，不参与页面布局 */
-export default function AlwaysOnTopButton() {
+/** 窗口置顶开关：收纳于侧边栏工具区，避免浮动遮挡页面操作 */
+export default function AlwaysOnTopButton({ collapsed }: { collapsed?: boolean }) {
   const [onTop, setOnTop] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useApp((s) => s.toast);
@@ -25,17 +26,15 @@ export default function AlwaysOnTopButton() {
   return (
     <button
       type="button"
-      className={`float-pin-btn ${onTop ? "on" : ""}`}
+      className={`sidebar__link ${onTop ? "on" : ""}`}
       onClick={toggle}
       disabled={busy}
       title={onTop ? "取消窗口置顶" : "窗口置顶"}
       aria-label={onTop ? "取消窗口置顶" : "窗口置顶"}
       aria-pressed={onTop}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M9 3h6l-1 5 3 3v2H7v-2l3-3-1-5Z" fill={onTop ? "currentColor" : "none"} />
-        <path d="M12 13v8" />
-      </svg>
+      <Icon name="pin" filled={onTop} />
+      {!collapsed && <span className="sidebar__label">{onTop ? "取消置顶" : "窗口置顶"}</span>}
     </button>
   );
 }
