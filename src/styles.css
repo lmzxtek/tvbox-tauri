@@ -88,6 +88,7 @@ body {
 
 .sidebar nav a,
 .sidebar-bottom a,
+.sidebar-pip-btn,
 .sidebar-collapse-btn {
   display: flex;
   align-items: center;
@@ -108,9 +109,11 @@ body {
 }
 .sidebar nav a:hover,
 .sidebar-bottom a:hover,
+.sidebar-pip-btn:hover,
 .sidebar-collapse-btn:hover { background: var(--bg); color: var(--text); }
 .sidebar nav a.active,
 .sidebar-bottom a.active { background: var(--accent-soft); color: var(--accent); }
+.sidebar-pip-btn { color: var(--accent); background: var(--accent-soft); }
 
 .sidebar .nav-icon {
   width: 18px;
@@ -119,6 +122,7 @@ body {
 }
 .sidebar.collapsed nav a,
 .sidebar.collapsed .sidebar-bottom a,
+.sidebar.collapsed .sidebar-pip-btn,
 .sidebar.collapsed .sidebar-collapse-btn {
   justify-content: center;
   padding-left: 0;
@@ -147,11 +151,14 @@ body {
 .sidebar-collapse-btn { color: var(--text3); }
 .sidebar-collapse-btn:hover { color: var(--accent); }
 
+/* 首页顶部操作行右侧留出置顶按钮空间，避免浮动按钮遮挡「刷新推荐」 */
+.home-top-row { padding-right: 22px; }
+
 /* 右上角浮动窗口置顶：脱离文档流，不影响其他控件布局 */
 .float-pin-btn {
   position: fixed;
-  top: 2px;
-  right: 2px;
+  top: 8px;
+  right: 14px;
   z-index: 9999;
   width: 28px;
   height: 28px;
@@ -181,6 +188,42 @@ body {
 }
 .float-pin-btn:disabled { cursor: default; }
 .float-pin-btn svg { width: 15px; height: 15px; }
+
+/* 右下角快捷滚动：到顶 / 到底 */
+.scroll-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 22px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.scroll-fab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 4px 14px var(--shadow);
+  opacity: 0.92;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.scroll-fab-btn:hover {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.scroll-fab-icon { font-size: 14px; line-height: 1; }
 
 /* ---------- 主区域 ---------- */
 .main { flex: 1; overflow-y: auto; padding: 24px 28px; }
@@ -659,7 +702,7 @@ select.input option { background: var(--card); color: var(--text); }
   justify-content: space-between;
   gap: 16px;
   margin: 0;
-  padding: 12px 28px 10px;
+  padding: 12px 50px 10px 28px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -1052,6 +1095,31 @@ body.compact .sub-item { padding: 10px 12px; }
   flex-shrink: 0;
   border: 1px solid var(--border);
 }
+/* 右侧栏播放状态按钮：随播放/暂停实时切换图标 */
+.play-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text2);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.play-status-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.play-status-btn.playing {
+  color: var(--ok);
+  border-color: rgba(22, 163, 74, 0.45);
+}
+.play-status-btn:disabled { opacity: 0.55; cursor: default; }
+.play-status-icon { font-size: 12px; line-height: 1; }
 .side-tabs {
   display: flex;
   gap: 4px;

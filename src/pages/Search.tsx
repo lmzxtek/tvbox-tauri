@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EVENTS, onEvent } from "../api";
+import ScrollFab from "../components/ScrollFab";
 import {
   useApp,
   useSearch,
@@ -350,6 +351,7 @@ export default function Search() {
       {!searching && results.length > 0 && visible.length === 0 && (
         <div className="empty">该站点没有命中的结果</div>
       )}
+      <ScrollFab />
     </div>
   );
 }

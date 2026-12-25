@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useApp, useBrowse, useScrollMemory, EMPTY_BROWSE_VIEW } from "../store";
 import PosterCard from "../components/PosterCard";
+import ScrollFab from "../components/ScrollFab";
 import { siteIsCms, siteKindOk } from "../types";
 import type { SiteConfig } from "../types";
 
@@ -26,6 +27,8 @@ export default function Browse() {
   const view = views[current] ?? EMPTY_BROWSE_VIEW;
   const { classes, classId, page, data } = view;
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const curSite = sites.find((s) => s.key === current);
 
@@ -57,27 +60,30 @@ export default function Browse() {
     [patchView, toast]
   );
 
-  // 切站点 -> 拉分类；已缓存过的站点直接展示上次状态，不重复请求
+  // 切站点 -> 拉分类；已缓存过的站点直接展示上次状态，不重复请求（手动刷新时强制重拉）
   useEffect(() => {
     if (!curSite || !siteIsCms(curSite)) return;
-    if (useBrowse.getState().views[curSite.key]) return;
+    if (reloadKey === 0 && useBrowse.getState().views[curSite.key]) return;
     let alive = true;
+    setRefreshing(true);
     (async () => {
       try {
         const cls = await api.getCategories(curSite.key);
         if (!alive) return;
         const first = cls[0]?.type_id ?? "";
         patchView(curSite.key, { classes: cls, classId: first, page: 1 });
-        loadList(curSite.key, first, 1);
+        await loadList(curSite.key, first, 1);
       } catch (e) {
         if (alive) toast(`站点 ${curSite.name} 拉取分类失败: ${String(e)}`, "error");
+      } finally {
+        if (alive) setRefreshing(false);
       }
     })();
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [curSite?.key, patchView, toast]);
+  }, [curSite?.key, reloadKey, patchView, toast]);
 
   const switchClass = (id: string) => {
     if (!curSite) return;
@@ -151,6 +157,18 @@ export default function Browse() {
           {curSite && (
             <div className="row" style={{ marginBottom: 14 }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{curSite.name}</div>
+              <button
+                type="button"
+                className="btn small"
+                disabled={refreshing || loading}
+                title="重新加载当前站点的分类与影片列表"
+                onClick={() => {
+                  setReloadKey((n) => n + 1);
+                  useScrollMemory.getState().reset("/browse");
+                }}
+              >
+                {refreshing || loading ? "刷新中…" : "↻ 刷新"}
+              </button>
               {curSite.kind === "html" && (
                 <span style={{ color: "var(--text3)", fontSize: 12 }}>
                   网页规则站仅支持聚合搜索，不支持分类浏览
@@ -213,6 +231,7 @@ export default function Browse() {
           )}
         </div>
       </div>
+      <ScrollFab />
     </div>
   );
 }

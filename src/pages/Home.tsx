@@ -71,7 +71,7 @@ export default function Home() {
 
   return (
     <div>
-      <div className="row" style={{ marginBottom: 24 }}>
+      <div className="row home-top-row" style={{ marginBottom: 24 }}>
         <div>
           <h1 className="page-title">首页</h1>
           <p className="page-desc" style={{ marginBottom: 0 }}>
