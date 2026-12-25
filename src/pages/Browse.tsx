@@ -1,83 +1,94 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { useApp } from "../store";
+import { useApp, useBrowse, useScrollMemory, EMPTY_BROWSE_VIEW } from "../store";
 import PosterCard from "../components/PosterCard";
 import { siteIsCms, siteKindOk } from "../types";
-import type { CmsClass, PagedVideos, SiteConfig } from "../types";
+import type { SiteConfig } from "../types";
+
+const EMPTY_SITES: SiteConfig[] = [];
 
 // 分类浏览：按站点浏览分类与影片列表（站点启用/测速管理在「影视源」页）
+// 当前站点、分类、页码、分类列表与影片数据按站点缓存在会话内，返回时直接还原
 export default function Browse() {
   const { state, toast } = useApp();
-  const allSites: SiteConfig[] = state?.activeConfig?.sites ?? [];
-  const sites = allSites.filter((s) => siteKindOk(s) && (s.enabled == null || s.enabled !== 0));
+  const allSites: SiteConfig[] = state?.activeConfig?.sites ?? EMPTY_SITES;
+  const sites = useMemo(
+    () =>
+      allSites.filter(
+        (s) => siteKindOk(s) && (s.enabled == null || s.enabled !== 0)
+      ),
+    [allSites]
+  );
 
-  const [current, setCurrent] = useState<string>("");
-  const [classes, setClasses] = useState<CmsClass[]>([]);
-  const [classId, setClassId] = useState<number>(0);
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState<PagedVideos | null>(null);
+  const { current, views, setCurrent, patchView, reset: resetBrowse } = useBrowse();
+  const view = views[current] ?? EMPTY_BROWSE_VIEW;
+  const { classes, classId, page, data } = view;
   const [loading, setLoading] = useState(false);
 
   const curSite = sites.find((s) => s.key === current);
 
-  // 默认选中第一个可用的 CMS 站点
+  // 首次进入或订阅切换后站点失效时，选中第一个可用的 CMS 站点
   useEffect(() => {
-    if (!current && sites.length) {
-      const target = sites.find(siteIsCms) ?? sites[0];
-      if (target) setCurrent(target.key);
+    if (sites.length === 0) return;
+    const target = sites.find(siteIsCms) ?? sites[0];
+    if (!current) {
+      setCurrent(target.key);
+    } else if (!sites.some((s) => s.key === current)) {
+      resetBrowse();
+      setCurrent(target.key);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sites]);
+  }, [sites, current, setCurrent, resetBrowse]);
 
   const loadList = useCallback(
     async (siteKey: string, typeId: number, pg: number) => {
       setLoading(true);
-      setData(null);
+      patchView(siteKey, { data: null });
       try {
-        setData(await api.getVideolist(siteKey, typeId, pg));
+        const res = await api.getVideolist(siteKey, typeId, pg);
+        patchView(siteKey, { data: res });
       } catch (e) {
         toast(String(e), "error");
       } finally {
         setLoading(false);
       }
     },
-    [toast]
+    [patchView, toast]
   );
 
-  // 切站点 -> 拉分类
+  // 切站点 -> 拉分类；已缓存过的站点直接展示上次状态，不重复请求
   useEffect(() => {
-    if (!curSite || !siteIsCms(curSite)) {
-      setClasses([]);
-      return;
-    }
+    if (!curSite || !siteIsCms(curSite)) return;
+    if (useBrowse.getState().views[curSite.key]) return;
+    let alive = true;
     (async () => {
       try {
         const cls = await api.getCategories(curSite.key);
-        setClasses(cls);
+        if (!alive) return;
         const first = cls[0]?.type_id ?? 0;
-        setClassId(first);
-        setPage(1);
+        patchView(curSite.key, { classes: cls, classId: first, page: 1 });
         loadList(curSite.key, first, 1);
       } catch (e) {
-        setClasses([]);
-        toast(`站点 ${curSite.name} 拉取分类失败: ${String(e)}`, "error");
+        if (alive) toast(`站点 ${curSite.name} 拉取分类失败: ${String(e)}`, "error");
       }
     })();
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [curSite?.key]);
+  }, [curSite?.key, patchView, toast]);
 
   const switchClass = (id: number) => {
     if (!curSite) return;
-    setClassId(id);
-    setPage(1);
+    patchView(curSite.key, { classId: id, page: 1 });
     loadList(curSite.key, id, 1);
+    useScrollMemory.getState().reset("/browse");
   };
 
   const switchPage = (pg: number) => {
     if (!curSite || !data) return;
-    setPage(pg);
+    patchView(curSite.key, { page: pg });
     loadList(curSite.key, classId, pg);
-    document.querySelector(".main")?.scrollTo({ top: 0 });
+    useScrollMemory.getState().reset("/browse");
   };
 
   if (sites.length === 0) {

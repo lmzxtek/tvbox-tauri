@@ -1,6 +1,12 @@
-import { useEffect } from "react";
-import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
-import { useApp } from "./store";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import {
+  HashRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+import { useApp, useScrollMemory } from "./store";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
 import Browse from "./pages/Browse";
@@ -14,6 +20,30 @@ import Favorites from "./pages/Favorites";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 
+// 按路由记录并恢复 .main 滚动位置（仅会话内有效，刷新后归零）
+function ScrollMemory() {
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>(".main");
+    mainRef.current = main;
+    if (!main) return;
+    const onScroll = () =>
+      useScrollMemory.getState().set(pathname, main.scrollTop);
+    main.addEventListener("scroll", onScroll, { passive: true });
+    return () => main.removeEventListener("scroll", onScroll);
+  }, [pathname]);
+
+  useLayoutEffect(() => {
+    const main = mainRef.current ?? document.querySelector<HTMLElement>(".main");
+    if (!main) return;
+    main.scrollTop = useScrollMemory.getState().get(pathname);
+  }, [pathname]);
+
+  return null;
+}
+
 export default function App() {
   const { toasts, reloadAll } = useApp();
 
@@ -26,6 +56,7 @@ export default function App() {
       <div className="app">
         <Sidebar />
         <main className="main">
+          <ScrollMemory />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/browse" element={<Browse />} />

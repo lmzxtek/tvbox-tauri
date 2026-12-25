@@ -4,6 +4,7 @@ import { EVENTS, onEvent } from "../api";
 import {
   useApp,
   useSearch,
+  useScrollMemory,
   loadSearchHistory,
   removeSearchHistory,
 } from "../store";
@@ -31,19 +32,18 @@ export default function Search() {
     error,
     progress,
     searchedKw,
+    filterOn,
+    siteFilter,
     setKw,
     setProgress,
+    setFilterOn,
+    setSiteFilter,
+    syncFilterSetting,
     search,
     clearResults,
   } = useSearch();
   const [params] = useSearchParams();
   const [hist, setHist] = useState<string[]>(() => loadSearchHistory());
-  // 解说过滤：初始值取设置页「过滤解说」，工具栏 chip 可临时开关
-  const [filterOn, setFilterOn] = useState<boolean>(
-    settings?.hide_commentary ?? true
-  );
-  // 来源站点筛选（空 = 全部站点）
-  const [siteFilter, setSiteFilter] = useState("");
 
   const refreshHist = () => setHist(loadSearchHistory());
 
@@ -59,10 +59,11 @@ export default function Search() {
   const doSearch = useCallback(
     async (word: string) => {
       setSiteFilter("");
+      useScrollMemory.getState().reset("/search");
       await search(word);
       refreshHist();
     },
-    [search]
+    [search, setSiteFilter]
   );
 
   // 带 q 参数进入：只有与已缓存关键词不同才重新搜索（状态保活，避免无谓重搜）
@@ -72,10 +73,10 @@ export default function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, searchedKw]);
 
-  // 设置变化时同步过滤开关
+  // 仅当设置页的过滤默认值真正变化时才同步，避免返回本页覆盖用户临时切换
   useEffect(() => {
-    if (settings) setFilterOn(settings.hide_commentary);
-  }, [settings]);
+    if (settings) syncFilterSetting(settings.hide_commentary);
+  }, [settings, syncFilterSetting]);
 
   // 统计 + 合并（同名影片归并为一张卡）
   const {
@@ -164,7 +165,7 @@ export default function Search() {
           value={kw}
           onChange={(e) => setKw(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && doSearch(kw)}
-          autoFocus
+          autoFocus={useScrollMemory.getState().get("/search") === 0}
         />
         <button
           className="btn primary"
@@ -238,7 +239,7 @@ export default function Search() {
                   className="btn small"
                   onClick={() => {
                     clearResults();
-                    setSiteFilter("");
+                    useScrollMemory.getState().reset("/search");
                   }}
                 >
                   清空结果

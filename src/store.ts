@@ -4,8 +4,10 @@ import { api } from "./api";
 import type {
   AppStateDto,
   AppSettings,
+  CmsClass,
   FavoriteItem,
   HistoryItem,
+  PagedVideos,
   SearchResultGroup,
 } from "./types";
 
@@ -168,8 +170,17 @@ interface SearchStore {
   progress: SearchProgress | null;
   /** 已发起搜索的关键词（用于判断是否需要自动重搜） */
   searchedKw: string;
+  /** 是否过滤解说（工具栏临时开关，会话内保留） */
+  filterOn: boolean;
+  /** 来源站点筛选（空 = 全部，会话内保留） */
+  siteFilter: string;
+  /** 上次从设置页同步的过滤默认值，避免返回页面时覆盖用户临时切换 */
+  lastFilterSetting: boolean | undefined;
   setKw: (kw: string) => void;
   setProgress: (p: SearchProgress | null) => void;
+  setFilterOn: (v: boolean | ((prev: boolean) => boolean)) => void;
+  setSiteFilter: (v: string | ((prev: string) => string)) => void;
+  syncFilterSetting: (v: boolean) => void;
   search: (word: string) => Promise<void>;
   /** 清空结果（搜索页「清空结果」按钮） */
   clearResults: () => void;
@@ -182,9 +193,25 @@ export const useSearch = create<SearchStore>((set, get) => ({
   error: "",
   progress: null,
   searchedKw: "",
+  filterOn: true,
+  siteFilter: "",
+  lastFilterSetting: undefined,
 
   setKw: (kw) => set({ kw }),
   setProgress: (p) => set({ progress: p }),
+  setFilterOn: (v) =>
+    set((s) => ({
+      filterOn: typeof v === "function" ? v(s.filterOn) : v,
+    })),
+  setSiteFilter: (v) =>
+    set((s) => ({
+      siteFilter: typeof v === "function" ? v(s.siteFilter) : v,
+    })),
+  syncFilterSetting: (v) => {
+    if (get().lastFilterSetting !== v) {
+      set({ lastFilterSetting: v, filterOn: v });
+    }
+  },
 
   clearResults: () =>
     set({
@@ -193,12 +220,20 @@ export const useSearch = create<SearchStore>((set, get) => ({
       error: "",
       searching: false,
       searchedKw: "",
+      siteFilter: "",
     }),
 
   search: async (word) => {
     const w = word.trim();
     if (!w) return;
-    set({ kw: w, searching: true, error: "", progress: null, searchedKw: w });
+    set({
+      kw: w,
+      searching: true,
+      error: "",
+      progress: null,
+      searchedKw: w,
+      siteFilter: "",
+    });
     addSearchHistory(w);
     try {
       const res = await api.aggregateSearch(w);
@@ -208,6 +243,72 @@ export const useSearch = create<SearchStore>((set, get) => ({
       if (get().kw === w) set({ error: String(e), searching: false });
     } finally {
       if (get().kw === w) set({ progress: null, searching: false });
+    }
+  },
+}));
+
+// ---------------- 分类浏览状态（会话内保活，按站点缓存分类/页码/列表） ----------------
+
+export interface BrowseView {
+  classes: CmsClass[];
+  classId: number;
+  page: number;
+  data: PagedVideos | null;
+}
+
+export const EMPTY_BROWSE_VIEW: BrowseView = {
+  classes: [],
+  classId: 0,
+  page: 1,
+  data: null,
+};
+
+interface BrowseStore {
+  current: string;
+  views: Record<string, BrowseView>;
+  setCurrent: (key: string) => void;
+  patchView: (siteKey: string, patch: Partial<BrowseView>) => void;
+  reset: () => void;
+}
+
+export const useBrowse = create<BrowseStore>((set) => ({
+  current: "",
+  views: {},
+  setCurrent: (current) => set({ current }),
+  patchView: (siteKey, patch) =>
+    set((s) => ({
+      views: {
+        ...s.views,
+        [siteKey]: { ...(s.views[siteKey] ?? EMPTY_BROWSE_VIEW), ...patch },
+      },
+    })),
+  reset: () => set({ current: "", views: {} }),
+}));
+
+// ---------------- 页面滚动位置（会话内按路由键保存） ----------------
+
+interface ScrollStore {
+  positions: Record<string, number>;
+  set: (path: string, top: number) => void;
+  get: (path: string) => number;
+  /** 新搜索/翻页后归零，并同步滚动当前主区域 */
+  reset: (path: string) => void;
+}
+
+export const useScrollMemory = create<ScrollStore>((set, get) => ({
+  positions: {},
+  set: (path, top) =>
+    set((s) =>
+      s.positions[path] === top
+        ? s
+        : { positions: { ...s.positions, [path]: top } }
+    ),
+  get: (path) => get().positions[path] ?? 0,
+  reset: (path) => {
+    set((s) => ({ positions: { ...s.positions, [path]: 0 } }));
+    const curPath = window.location.hash.replace(/^#/, "").split("?")[0] || "/";
+    if (curPath === path) {
+      document.querySelector<HTMLElement>(".main")?.scrollTo({ top: 0 });
     }
   },
 }));
