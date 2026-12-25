@@ -15,8 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest' # 构建 macOS 版本 (同时产出 Intel 和 Apple Silicon 包)
-            args: '--target universal-apple-darwin'
+          # - platform: 'macos-latest' # 构建 macOS 版本 (同时产出 Intel 和 Apple Silicon 包)
+          #   args: '--target universal-apple-darwin'
           - platform: 'ubuntu-22.04' # 构建 Linux 版本
             args: ''
           - platform: 'windows-latest' # 构建 Windows 版本
@@ -32,7 +32,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-          
+
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
