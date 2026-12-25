@@ -1,7 +1,12 @@
-// ArtPlayer + hls.js 播放器封装：自动播放 + 进度回调 + 播完回调
+// ArtPlayer + hls.js 播放器封装：自动播放 + 进度回调 + 播完回调 + 广告过滤
 import { useEffect, useRef } from "react";
 import Artplayer from "artplayer";
 import Hls from "hls.js";
+import { createAdFilterLoader } from "../lib/adFilter";
+import type { AdFilterNotice } from "../lib/adFilter";
+import { useApp } from "../store";
+import { DEFAULT_AD_FILTER } from "../types";
+import type { AdFilterSettings } from "../types";
 
 interface Props {
   url: string;
@@ -13,12 +18,29 @@ interface Props {
   onEnded?: () => void;
 }
 
-function playM3u8(video: HTMLVideoElement, url: string, art: Artplayer) {
+/** 广告过滤实时配置（每次加载播放列表时读取，切换开关即时生效） */
+function currentAdConfig(): { enabled: boolean; settings: AdFilterSettings } {
+  const s = useApp.getState().settings;
+  return {
+    enabled: s?.ad_filter_enabled ?? true,
+    settings: { ...DEFAULT_AD_FILTER, ...(s?.ad_filter ?? {}) },
+  };
+}
+
+function playM3u8(
+  video: HTMLVideoElement,
+  url: string,
+  art: Artplayer,
+  onAdNotice: (notice: AdFilterNotice) => void
+) {
   if (Hls.isSupported()) {
     if ((art as unknown as { hls?: Hls }).hls) {
       (art as unknown as { hls?: Hls }).hls?.destroy();
     }
-    const hls = new Hls({ maxBufferLength: 30 });
+    const hls = new Hls({
+      maxBufferLength: 30,
+      loader: createAdFilterLoader(currentAdConfig, onAdNotice),
+    });
     hls.loadSource(url);
     hls.attachMedia(video);
     (art as unknown as { hls?: Hls }).hls = hls;
@@ -40,6 +62,7 @@ export default function Player({
   const boxRef = useRef<HTMLDivElement>(null);
   const lastReport = useRef(0);
   const endedRef = useRef(false);
+  const lastAdNotice = useRef<{ time: number; text: string }>({ time: 0, text: "" });
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   const onEndedRef = useRef(onEnded);
@@ -53,13 +76,49 @@ export default function Player({
     lastReport.current = 0;
     endedRef.current = false;
     const isHls = url.toLowerCase().includes(".m3u8");
+    const enabled = currentAdConfig().enabled;
 
     const art = new Artplayer({
       container: boxRef.current,
       url,
       poster,
       type: isHls ? "m3u8" : undefined,
-      customType: isHls ? { m3u8: playM3u8 } : undefined,
+      customType: isHls
+        ? {
+            m3u8: (video, u, instance) =>
+              playM3u8(video, u, instance, (notice) => {
+                if (!notice.adsRemoved) return;
+                const sec = Math.round(notice.adsDuration);
+                const text = `已过滤 ${notice.adsRemoved} 个广告片段（约 ${sec} 秒，${notice.strategy || "规则匹配"}）`;
+                const now = Date.now();
+                if (lastAdNotice.current.text === text && now - lastAdNotice.current.time < 8000) {
+                  return;
+                }
+                lastAdNotice.current = { time: now, text };
+                art.notice.show = text;
+              }),
+          }
+        : undefined,
+      settings: [
+        {
+          html: "广告过滤",
+          tooltip: enabled ? "已开启" : "已关闭",
+          switch: enabled,
+          mounted: (_panel, item) => {
+            // 与全局设置保持同步（设置页修改后回到播放器时）
+            item.switch = currentAdConfig().enabled;
+            item.tooltip = item.switch ? "已开启" : "已关闭";
+          },
+          onSwitch: (item) => {
+            const next = !item.switch;
+            item.tooltip = next ? "已开启" : "已关闭";
+            if (item.$tooltip) item.$tooltip.innerHTML = item.tooltip;
+            void useApp.getState().patchSettings({ ad_filter_enabled: next });
+            art.notice.show = next ? "广告过滤已开启" : "广告过滤已关闭";
+            return next;
+          },
+        },
+      ],
       autoplay: true,
       loop: false,
       autoSize: false,

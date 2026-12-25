@@ -78,6 +78,7 @@ pub fn run() {
             commands::detect_players,
             commands::get_settings,
             commands::save_settings,
+            commands::fetch_ad_rules,
             commands::get_app_info,
             commands::open_data_dir,
             commands::check_update,

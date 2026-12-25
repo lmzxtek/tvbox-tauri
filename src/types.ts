@@ -198,10 +198,56 @@ export interface AiSettings {
   base_url: string;
 }
 
+/** 广告过滤高级配置（与 Rust settings.rs 一一对应） */
+export interface AdFilterSettings {
+  enable_domain_rule: boolean;
+  enable_heuristic_rule: boolean;
+  enable_structured_rules: boolean;
+  min_ad_duration: number;
+  max_ad_duration: number;
+  max_consecutive_ad_segments: number;
+  max_removal_ratio: number;
+  strip_discontinuity: boolean;
+  custom_ad_domains: string[];
+  custom_safe_domains: string[];
+  remote_rules_url: string;
+  remote_ad_domains: string[];
+  remote_safe_domains: string[];
+  remote_force_ad_domains: string[];
+  auto_update_rules: boolean;
+}
+
+export interface AdRulePayload {
+  ad_domains: string[];
+  safe_domains: string[];
+  force_ad_domains: string[];
+  version: string;
+}
+
+export const DEFAULT_AD_FILTER: AdFilterSettings = {
+  enable_domain_rule: true,
+  enable_heuristic_rule: true,
+  enable_structured_rules: true,
+  min_ad_duration: 3,
+  max_ad_duration: 180,
+  max_consecutive_ad_segments: 15,
+  max_removal_ratio: 0.35,
+  strip_discontinuity: true,
+  custom_ad_domains: [],
+  custom_safe_domains: [],
+  remote_rules_url: "",
+  remote_ad_domains: [],
+  remote_safe_domains: [],
+  remote_force_ad_domains: [],
+  auto_update_rules: false,
+};
+
 export interface AppSettings {
   search_concurrency: number;
   request_timeout: number;
   hide_commentary: boolean;
+  ad_filter_enabled: boolean;
+  ad_filter: AdFilterSettings;
   density: string; // cozy | compact
   accent: string; // #RRGGBB
   ua: string;

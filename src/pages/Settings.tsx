@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { useApp } from "../store";
-import { siteKindOk } from "../types";
-import type { AppInfo, AppSettings, UpdateCheckResult } from "../types";
+import { siteKindOk, DEFAULT_AD_FILTER } from "../types";
+import type { AdFilterSettings, AppInfo, AppSettings, UpdateCheckResult } from "../types";
 
 // 相对时间：x 分钟前 / x 小时前 / x 天前
 function relTime(ms: number): string {
@@ -15,10 +15,11 @@ function relTime(ms: number): string {
   return `${Math.floor(diff / 86_400_000)} 天前`;
 }
 
-type SettingsTab = "sources" | "parses" | "general" | "ai" | "about";
+type SettingsTab = "sources" | "adfilter" | "parses" | "general" | "ai" | "about";
 
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "sources", label: "配置源" },
+  { id: "adfilter", label: "广告过滤" },
   { id: "parses", label: "解析接口" },
   { id: "general", label: "通用" },
   { id: "ai", label: "AI 总结" },
@@ -56,10 +57,19 @@ export default function Settings() {
   const [reloadingCfg, setReloadingCfg] = useState(false);
   // 选项卡：默认选中首个「配置源」
   const [tab, setTab] = useState<SettingsTab>("sources");
+  // 广告过滤自定义规则文本域
+  const [adDomainsText, setAdDomainsText] = useState("");
+  const [safeDomainsText, setSafeDomainsText] = useState("");
 
   useEffect(() => {
     if (settings && !draft) setDraft(settings);
   }, [settings, draft]);
+
+  useEffect(() => {
+    if (!settings) return;
+    setAdDomainsText((settings.ad_filter?.custom_ad_domains ?? []).join("\n"));
+    setSafeDomainsText((settings.ad_filter?.custom_safe_domains ?? []).join("\n"));
+  }, [settings]);
 
   useEffect(() => {
     api.getAppInfo().then(setAppInfo).catch(() => undefined);
@@ -74,12 +84,59 @@ export default function Settings() {
     if (draft) setDraft({ ...draft, ...patch });
   };
 
+  const parseLines = (text: string) =>
+    [...new Set(text.split(/[\n,，]/).map((s) => s.trim().toLowerCase()).filter(Boolean))];
+
+  const setAdFilter = (patch: Partial<AdFilterSettings>) => {
+    if (!draft) return;
+    set({
+      ad_filter: {
+        ...DEFAULT_AD_FILTER,
+        ...(draft.ad_filter ?? {}),
+        ...patch,
+      },
+    });
+  };
+
+  const refreshAdRules = async () => {
+    if (!draft?.ad_filter?.remote_rules_url) return;
+    setBusy("adrules");
+    try {
+      const payload = await api.fetchAdRules(draft.ad_filter.remote_rules_url);
+      setAdFilter({
+        remote_ad_domains: payload.ad_domains,
+        remote_safe_domains: payload.safe_domains,
+        remote_force_ad_domains: payload.force_ad_domains,
+      });
+      toast(
+        `远程规则已载入：广告域名 ${payload.ad_domains.length} 条、白名单 ${payload.safe_domains.length} 条，点击「保存设置」生效`,
+        "success"
+      );
+    } catch (e) {
+      toast(`远程规则更新失败：${String(e)}`, "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const saveAll = async () => {
     if (!draft) return;
     setBusy("save");
     try {
-      const saved = await api.saveSettings(draft);
+      const payload: AppSettings = {
+        ...draft,
+        ad_filter_enabled: draft.ad_filter_enabled ?? true,
+        ad_filter: {
+          ...DEFAULT_AD_FILTER,
+          ...(draft.ad_filter ?? {}),
+          custom_ad_domains: parseLines(adDomainsText),
+          custom_safe_domains: parseLines(safeDomainsText),
+        },
+      };
+      const saved = await api.saveSettings(payload);
       setDraft(saved);
+      setAdDomainsText(saved.ad_filter.custom_ad_domains.join("\n"));
+      setSafeDomainsText(saved.ad_filter.custom_safe_domains.join("\n"));
       applyAppearance(saved);
       await reloadSettings();
       toast("设置已保存", "success");
@@ -321,6 +378,184 @@ export default function Settings() {
         );
       })}
       {subs.length === 0 && <div className="empty">暂无订阅，请先添加</div>}
+      </>)}
+
+      {/* ============ 广告过滤 ============ */}
+      {tab === "adfilter" && draft && (<>
+      <div className="section-title">
+        <b>广告过滤</b>
+        <span className="section-hint">
+          修改后点击底部「保存设置」生效；播放器设置菜单也可随时开关
+        </span>
+      </div>
+      {(() => {
+        const af: AdFilterSettings = { ...DEFAULT_AD_FILTER, ...(draft.ad_filter ?? {}) };
+        return (
+          <div className="card" style={{ padding: 18, marginBottom: 12 }}>
+            {/* 主开关 */}
+            <div className="row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>启用广告过滤</div>
+                <div className="field-hint">
+                  播放 M3U8 时自动识别并移除广告分段，默认开启；关闭后播放列表保持原样
+                </div>
+              </div>
+              <Toggle
+                on={draft.ad_filter_enabled}
+                onClick={() => set({ ad_filter_enabled: !draft.ad_filter_enabled })}
+              />
+            </div>
+
+            {/* 规则开关 */}
+            <div className="row" style={{ flexWrap: "wrap", gap: 18, marginBottom: 16 }}>
+              {([
+                ["enable_domain_rule", "域名 / URL 规则", "按广告域名与关键词匹配"],
+                ["enable_structured_rules", "结构化 URL 规则", "按主机名、路径、查询参数匹配"],
+                ["enable_heuristic_rule", "智能分组识别", "按 #EXT-X-DISCONTINUITY 分组识别"],
+                ["strip_discontinuity", "清理 DISCONTINUITY", "移除残留标记避免音频重置"],
+              ] as const).map(([key, label, hint]) => (
+                <div key={key} className="row" style={{ gap: 8 }}>
+                  <Toggle on={af[key]} onClick={() => setAdFilter({ [key]: !af[key] })} />
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 500 }}>{label}</div>
+                    <div className="field-hint">{hint}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* 阈值参数 */}
+            <div className="row" style={{ flexWrap: "wrap", gap: 18, marginBottom: 16 }}>
+              <div>
+                <label className="field-label">广告组最短（秒）</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  max={600}
+                  style={{ width: 130 }}
+                  value={af.min_ad_duration}
+                  onChange={(e) => setAdFilter({ min_ad_duration: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div>
+                <label className="field-label">广告组最长（秒）</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={3600}
+                  style={{ width: 130 }}
+                  value={af.max_ad_duration}
+                  onChange={(e) => setAdFilter({ max_ad_duration: Number(e.target.value) || 1 })}
+                />
+              </div>
+              <div>
+                <label className="field-label">广告组最多分段</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={500}
+                  style={{ width: 130 }}
+                  value={af.max_consecutive_ad_segments}
+                  onChange={(e) =>
+                    setAdFilter({ max_consecutive_ad_segments: Number(e.target.value) || 1 })
+                  }
+                />
+              </div>
+              <div>
+                <label className="field-label">删除占比上限</label>
+                <input
+                  className="input"
+                  type="number"
+                  step={0.05}
+                  min={0.05}
+                  max={1}
+                  style={{ width: 130 }}
+                  value={af.max_removal_ratio}
+                  onChange={(e) => setAdFilter({ max_removal_ratio: Number(e.target.value) || 0.35 })}
+                />
+                <div className="field-hint">超过则回退到仅规则匹配，防止误杀正片</div>
+              </div>
+            </div>
+
+            {/* 自定义规则 */}
+            <div style={{ marginBottom: 12 }}>
+              <label className="field-label">自定义广告域名 / 关键词（每行一条，优先于白名单）</label>
+              <textarea
+                className="input"
+                rows={3}
+                placeholder={"ad-cdn.example.com\n/insert-ad/"}
+                style={{ width: "100%", resize: "vertical", fontFamily: "monospace" }}
+                value={adDomainsText}
+                onChange={(e) => setAdDomainsText(e.target.value)}
+              />
+            </div>
+            <div style={{ marginBottom: 14 }}>
+              <label className="field-label">自定义白名单域名（每行一条，保护正常源站）</label>
+              <textarea
+                className="input"
+                rows={3}
+                placeholder={"my-cdn.example.com"}
+                style={{ width: "100%", resize: "vertical", fontFamily: "monospace" }}
+                value={safeDomainsText}
+                onChange={(e) => setSafeDomainsText(e.target.value)}
+              />
+            </div>
+
+            {/* 远程规则 */}
+            <div className="row" style={{ flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
+              <div style={{ flex: 1, minWidth: 260 }}>
+                <label className="field-label">远程规则地址（仅允许 https）</label>
+                <input
+                  className="input"
+                  style={{ width: "100%" }}
+                  placeholder="https://example.com/ad-rules.json"
+                  value={af.remote_rules_url}
+                  onChange={(e) => setAdFilter({ remote_rules_url: e.target.value })}
+                />
+                <div className="field-hint">
+                  JSON 格式：adDomains / safeDomains / forceAdDomains 字符串数组；更新失败时保留现有规则
+                </div>
+              </div>
+              <button
+                className="btn"
+                disabled={busy === "adrules" || !af.remote_rules_url.trim()}
+                onClick={refreshAdRules}
+              >
+                {busy === "adrules" ? "更新中…" : "立即更新规则"}
+              </button>
+            </div>
+            <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
+              <Toggle
+                on={af.auto_update_rules}
+                onClick={() => setAdFilter({ auto_update_rules: !af.auto_update_rules })}
+              />
+              <span style={{ fontSize: 13 }}>启动时自动刷新远程规则</span>
+              <div className="spacer" />
+              <button
+                className="btn"
+                onClick={() => {
+                  setAdFilter({ ...DEFAULT_AD_FILTER });
+                  setAdDomainsText("");
+                  setSafeDomainsText("");
+                }}
+              >
+                恢复默认配置
+              </button>
+            </div>
+            {(af.remote_ad_domains.length > 0 ||
+              af.remote_safe_domains.length > 0 ||
+              af.remote_force_ad_domains.length > 0) && (
+              <div className="field-hint" style={{ marginTop: 10 }}>
+                已载入远程规则：广告域名 {af.remote_ad_domains.length} 条、白名单{" "}
+                {af.remote_safe_domains.length} 条、强制广告 {af.remote_force_ad_domains.length} 条
+              </div>
+            )}
+          </div>
+        );
+      })()}
       </>)}
 
       {/* ============ 解析接口 ============ */}
@@ -717,8 +952,8 @@ export default function Settings() {
       </div>
       </>)}
 
-      {/* 通用 / AI 总结 共用同一份草稿，保存操作仅在可编辑选项卡显示 */}
-      {draft && (tab === "general" || tab === "ai") && (
+      {/* 广告过滤 / 通用 / AI 总结 共用同一份草稿，保存操作仅在可编辑选项卡显示 */}
+      {draft && (tab === "adfilter" || tab === "general" || tab === "ai") && (
         <div className="row" style={{ marginBottom: 8 }}>
           <button className="btn primary" disabled={busy === "save"} onClick={saveAll}>
             {busy === "save" ? "保存中…" : "保存设置"}

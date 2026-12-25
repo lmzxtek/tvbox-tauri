@@ -14,6 +14,7 @@ import type {
   HistoryItem,
   HomeSectionData,
   AppSettings,
+  AdRulePayload,
   AppInfo,
   UpdateCheckResult,
 } from "./types";
@@ -77,6 +78,8 @@ export const api = {
   getSettings: () => invoke<AppSettings>("get_settings"),
   saveSettings: (settings: AppSettings) =>
     invoke<AppSettings>("save_settings", { settings }),
+  fetchAdRules: (url: string) =>
+    invoke<AdRulePayload>("fetch_ad_rules", { url }),
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   openDataDir: () => invoke<void>("open_data_dir"),
 

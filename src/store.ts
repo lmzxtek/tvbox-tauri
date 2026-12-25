@@ -1,9 +1,11 @@
 // 全局状态：应用状态（订阅）+ 应用设置 + 轻提示 + 聚合搜索（跨页面保活）+ 搜索历史
 import { create } from "zustand";
 import { api } from "./api";
+import { DEFAULT_AD_FILTER } from "./types";
 import type {
   AppStateDto,
   AppSettings,
+  AdRulePayload,
   CmsClass,
   FavoriteItem,
   HistoryItem,
@@ -27,6 +29,10 @@ interface AppStore {
   toast: (text: string, kind?: Toast["kind"]) => void;
   reloadState: () => Promise<void>;
   reloadSettings: () => Promise<void>;
+  /** 局部更新并持久化设置（播放器设置菜单开关等） */
+  patchSettings: (patch: Partial<AppSettings>) => Promise<AppSettings | null>;
+  /** 将远程广告规则写入设置并持久化 */
+  applyAdRules: (payload: AdRulePayload, url: string) => Promise<AppSettings | null>;
   applyAppearance: (s: AppSettings) => void;
   reloadFavorites: () => Promise<void>;
   reloadHistory: () => Promise<void>;
@@ -78,6 +84,35 @@ export const useApp = create<AppStore>((set, get) => ({
     } catch {
       /* 忽略 */
     }
+  },
+
+  patchSettings: async (patch) => {
+    const cur = get().settings;
+    if (!cur) return null;
+    try {
+      const saved = await api.saveSettings({ ...cur, ...patch });
+      set({ settings: saved });
+      get().applyAppearance(saved);
+      return saved;
+    } catch (e) {
+      get().toast(String(e), "error");
+      return null;
+    }
+  },
+
+  applyAdRules: async (payload, url) => {
+    const cur = get().settings;
+    if (!cur) return null;
+    const af = { ...DEFAULT_AD_FILTER, ...cur.ad_filter };
+    return get().patchSettings({
+      ad_filter: {
+        ...af,
+        remote_rules_url: url,
+        remote_ad_domains: payload.ad_domains,
+        remote_safe_domains: payload.safe_domains,
+        remote_force_ad_domains: payload.force_ad_domains,
+      },
+    });
   },
 
   // 主题 / 强调色 / 密度写入 CSS 与窗口（标题栏跟随），全局生效

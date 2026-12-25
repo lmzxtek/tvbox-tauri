@@ -836,3 +836,91 @@ pub async fn close_sniffer(app: tauri::AppHandle) -> AppResult<()> {
     crate::sniffer::close_sniffer_window(&app);
     Ok(())
 }
+
+// ---------------- 广告过滤远程规则 ----------------
+
+#[derive(Serialize, Default)]
+pub struct AdRulePayload {
+    pub ad_domains: Vec<String>,
+    pub safe_domains: Vec<String>,
+    pub force_ad_domains: Vec<String>,
+    pub version: String,
+}
+
+/// 拉取并校验远程广告过滤规则（仅 https/本机，最多 512KB，失败不抛出影响播放）
+#[tauri::command]
+pub async fn fetch_ad_rules(
+    state: tauri::State<'_, AppState>,
+    url: String,
+) -> AppResult<AdRulePayload> {
+    if !crate::settings::is_allowed_rule_url(&url) {
+        return Err(AppError::msg("仅支持 https 或本机规则地址"));
+    }
+    let resp = state
+        .client
+        .get(&url)
+        .header("User-Agent", state.effective_ua())
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+    if !resp.status().is_success() {
+        return Err(AppError::msg(format!("HTTP {}", resp.status())));
+    }
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| AppError::Http(e.to_string()))?;
+    if bytes.len() > 512 * 1024 {
+        return Err(AppError::msg("规则文件超过 512KB 上限"));
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let json: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| AppError::msg(format!("规则 JSON 解析失败: {e}")))?;
+    let obj = json
+        .as_object()
+        .ok_or_else(|| AppError::msg("规则文件必须是 JSON 对象"))?;
+    let pick = |keys: &[&str]| -> Option<Vec<String>> {
+        for k in keys {
+            if let Some(v) = obj.get(*k) {
+                let arr = v.as_array()?;
+                return Some(
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(str::to_string))
+                        .collect(),
+                );
+            }
+        }
+        None
+    };
+    let ad_domains = pick(&["adDomains", "adDomainPatterns", "ad_domains", "ad_domain_patterns"])
+        .unwrap_or_default();
+    let safe_domains =
+        pick(&["safeDomains", "safe_domains"]).unwrap_or_default();
+    let force_ad_domains =
+        pick(&["forceAdDomains", "force_ad_domains"]).unwrap_or_default();
+    if ad_domains.is_empty() && safe_domains.is_empty() && force_ad_domains.is_empty() {
+        return Err(AppError::msg("规则文件没有有效规则（adDomains / safeDomains / forceAdDomains）"));
+    }
+    let version = obj
+        .get("version")
+        .or_else(|| obj.get("revision"))
+        .map(|v| match v {
+            serde_json::Value::String(s) => s.clone(),
+            other => other.to_string(),
+        })
+        .unwrap_or_default();
+    let sanitized = crate::settings::AdFilterSettings {
+        custom_ad_domains: ad_domains,
+        custom_safe_domains: safe_domains,
+        remote_force_ad_domains: force_ad_domains,
+        ..Default::default()
+    }
+    .sanitized();
+    Ok(AdRulePayload {
+        ad_domains: sanitized.custom_ad_domains,
+        safe_domains: sanitized.custom_safe_domains,
+        force_ad_domains: sanitized.remote_force_ad_domains,
+        version: version.chars().take(64).collect(),
+    })
+}

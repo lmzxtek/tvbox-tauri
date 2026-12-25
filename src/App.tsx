@@ -7,6 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useApp, useScrollMemory } from "./store";
+import { api } from "./api";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
 import Browse from "./pages/Browse";
@@ -45,11 +46,34 @@ function ScrollMemory() {
 }
 
 export default function App() {
-  const { toasts, reloadAll } = useApp();
+  const { toasts, reloadAll, settings } = useApp();
 
   useEffect(() => {
     reloadAll();
   }, [reloadAll]);
+
+  // 广告过滤：开启自动更新时启动拉取并每小时静默刷新远程规则
+  const adFilterEnabled = settings?.ad_filter_enabled;
+  const autoUpdateRules = settings?.ad_filter?.auto_update_rules;
+  const remoteRulesUrl = settings?.ad_filter?.remote_rules_url;
+  useEffect(() => {
+    if (!adFilterEnabled || !autoUpdateRules || !remoteRulesUrl) return;
+    let alive = true;
+    const run = () => {
+      api
+        .fetchAdRules(remoteRulesUrl)
+        .then((payload) =>
+          alive ? useApp.getState().applyAdRules(payload, remoteRulesUrl) : null
+        )
+        .catch(() => undefined);
+    };
+    run();
+    const timer = setInterval(run, 60 * 60 * 1000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [adFilterEnabled, autoUpdateRules, remoteRulesUrl]);
 
   return (
     <HashRouter>
