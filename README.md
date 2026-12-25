@@ -1,8 +1,20 @@
-# TVBox Desktop（Tauri 2 重写版）
+# TVBox Desktop（Tauri 2）
 
-原 [hgtuj5688/tvbox-desktop](https://github.com/hgtuj5688/tvbox-desktop)（Electron 44 + React 19）的**全功能对齐重写版**：使用 **Tauri 2 + Rust + React 18 + TypeScript**，目标是更小的安装包（约 10MB 级别 vs Electron 100MB+）、更低的内存占用与三平台原生打包。
+原 [angyuang/tvbox-desktop](https://github.com/angyuang/tvbox-desktop)（Tauri 2 重写版）的**二次开发版本**。
 
 > 本项目遵循原项目 MIT 协议，内置订阅示例改写自原项目 `samples/public-sources.json` 并注明出处。
+
+## 二次开发修改增强的内容 
+
+1. 增加多种订阅格式的支持：LibreTV、LunaTV（MoonTV）、CMS变体（OmniTVbox订阅）；
+2. 播放页面中选集和片源采用选项卡布局，选集默认按50集分组，默认倒序排；
+3. 重新设计优化页面布局和按钮样式；
+3. 增加广告过滤功能，默认开启；
+4. 添加滚动列表到顶、到底按钮；
+5. 增加左侧页面收展功能；
+6. 增加置顶功能；
+7. 记忆浏览位置；
+
 
 ## 功能对照
 
