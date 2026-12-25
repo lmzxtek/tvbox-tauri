@@ -66,6 +66,7 @@ pub fn load_all(dir: &Path) -> AppResult<RuntimeState> {
                 created_at: now_ms(),
                 updated_at: now_ms(),
                 enabled: true,
+                format: Some("tvbox".into()),
                 config: cfg,
             }];
             let rt = RuntimeState {

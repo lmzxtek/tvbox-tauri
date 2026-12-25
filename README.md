@@ -66,6 +66,7 @@
 │   └── src/
 │       ├── lib.rs              # 装配 + 38 个 command 注册 + 便携模式数据目录解析
 │       ├── models.rs           # TVBox 配置 serde 模型（A/B 双格式）
+│       ├── subscription_format.rs # 订阅格式适配器：TVBox / LibreTV / LunaTV（含单元测试）
 │       ├── cms.rs              # 苹果CMS v10 JSON 客户端 + 播放地址解析（含单元测试）
 │       ├── htmlsite.rs         # 网页规则站 CSS 选择器搜索
 │       ├── search.rs           # 聚合搜索并发调度 + 进度事件
@@ -82,6 +83,7 @@
 │       └── commands.rs         # 全部 Tauri command
 ├── samples/                    # 示例配置（demo-config.json / public-sources.json）
 ├── docs/ARCHITECTURE.md        # 架构与数据流说明
+├── docs/SUBSCRIPTION-FORMATS.md # 订阅格式字段映射与输出结构说明
 └── scripts/gen_icons.py        # 图标生成脚本（ico/icns/png）
 ```
 
@@ -138,10 +140,14 @@ cd src-tauri && cargo test
 
 ## 配置格式
 
-完整兼容原项目两种格式：
+完整兼容原项目两种格式，并扩展支持 LibreTV v2 与 LunaTV(MoonTV) 订阅：
 
 - **A 格式**：直接使用安卓 TVBox 订阅地址（解析 sites / lives；csp spider 站点会灰显）
 - **B 格式**（`tvbox-desktop/1`）：扩展字段统一放在 `tvboxDesktop` 键下，包括首页推荐位：
+- **LibreTV v2**（如 `https://sub.zwdk.org/ltv1`）：`name` / `version` / `sources[]` / `liveSources[]`
+- **LunaTV**（如 `https://sub.zwdk.org/mtv1`）：`cache_time` / `api_site{}` / `custom_category[]` / `lives{}`，兼容 Base58 编码文本
+
+各格式支持的字段、差异与输出结构映射见 [docs/SUBSCRIPTION-FORMATS.md](docs/SUBSCRIPTION-FORMATS.md)。以下为 TVBox B 格式示例：
 
 ```json
 {

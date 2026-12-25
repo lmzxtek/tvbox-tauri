@@ -1,0 +1,130 @@
+{
+  "name": "LTV1",
+  "version": 2,
+  "sources": [
+    {
+      "name": "无水印1",
+      "url": "http://cjwsy.133119.xyz/cjapi/mc10/vod/json.html",
+      "isAdult": false
+    },
+    {
+      "name": "光速",
+      "url": "https://api.guangsuapi.com/api.php/provide/vod/josn",
+      "isAdult": false
+    },
+    {
+      "name": "天涯",
+      "url": "https://tyyszyapi.com/api.php/provide/vod",
+      "isAdult": false
+    },
+    {
+      "name": "索尼",
+      "url": "https://suoniapi.com/api.php/provide/vod/",
+      "isAdult": false
+    },
+    {
+      "name": "厂长",
+      "url": "https://api.changzhang.tv/api.php/provide/vod/",
+      "isAdult": false
+    },
+    {
+      "name": "吉吉",
+      "url": "https://caiji.jjzyapi.com/api.php/provide/vod/at/json/",
+      "isAdult": false
+    },
+    {
+      "name": "芒果",
+      "url": "https://caiji.mgzyapi.com/api.php/provide/vod/from/m3u8/",
+      "isAdult": false
+    },
+    {
+      "name": "西瓜",
+      "url": "https://caiji.xgzyapi.com/api.php/provide/vod"
+    },
+    {
+      "name": "红牛",
+      "url": "https://www.hongniuzy2.com/api.php/provide/vod/at/josn",
+      "isAdult": false
+    },
+    {
+      "name": "牛牛",
+      "url": "https://api.niuniuzy.me/api.php/provide/vod/from/nnm3u8/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "鸭鸭",
+      "url": "https://cj.yayazy.net/api.php/provide/vod",
+      "isAdult": false
+    },
+    {
+      "name": "樱花",
+      "url": "https://m3u8.apiyhzy.com/api.php/provide/vod",
+      "isAdult": false
+    },
+    {
+      "name": "无尽",
+      "url": "https://api.wujinapi.me/api.php/provide/vod",
+      "isAdult": false
+    },
+    {
+      "name": "虎牙",
+      "url": "https://www.huyaapi.com/api.php/provide/vod/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "速播",
+      "url": "https://subocj.com/api.php/provide/vod/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "最大",
+      "url": "https://api.zuidapi.com/api.php/provide/vod/from/zuidam3u8",
+      "isAdult": false
+    },
+    {
+      "name": "暴风",
+      "url": "https://bfzyapi.com/api.php/provide/vod/",
+      "isAdult": false
+    },
+    {
+      "name": "极速",
+      "url": "https://jszyapi.com/api.php/provide/vod/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "豪华",
+      "url": "https://hhzyapi.com/api.php/provide/vod/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "金鹰",
+      "url": "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "360",
+      "url": "https://360zyzz.com/api.php/provide/vod/at/json",
+      "isAdult": false
+    },
+    {
+      "name": "新浪",
+      "url": "https://api.xinlangapi.com/xinlangapi.php/provide/vod/josn",
+      "isAdult": false
+    },
+    {
+      "name": "猫眼",
+      "url": "https://api.maoyanapi.top/api.php/provide/vod/at/json",
+      "isAdult": false
+    }
+  ],
+  "liveSources": [
+    {
+      "name": "大陆",
+      "url": "https://iptv-org.github.io/iptv/countries/cn.m3u"
+    },
+    {
+      "name": "iyh",
+      "url": "https://www.iyouhun.com/tv/iptv-api/result.m3u"
+    }
+  ]
+}

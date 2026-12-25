@@ -64,6 +64,9 @@ pub struct SiteConfig {
     pub categories: Vec<String>,
     #[serde(default)]
     pub header: HashMap<String, String>,
+    /// LunaTV 的 detail（站点网页根地址），本项目暂不参与 CMS 请求，仅保留以免信息丢失
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
     #[serde(default)]
     pub timeout: Option<u64>,
     #[serde(default, deserialize_with = "lenient::de_opt_i32")]
@@ -237,13 +240,9 @@ pub struct TvboxConfig {
 }
 
 impl TvboxConfig {
+    /// 统一订阅解析入口：支持 TVBox A/B、LibreTV v2、LunaTV(MoonTV)
     pub fn parse_json(text: &str) -> crate::error::AppResult<Self> {
-        let mut cfg: TvboxConfig = serde_json::from_str(text)
-            .map_err(|e| crate::error::AppError::Parse(format!("不是合法的 TVBox 配置 JSON: {e}")))?;
-        for s in cfg.sites.iter_mut() {
-            s.normalize();
-        }
-        Ok(cfg)
+        crate::subscription_format::parse_subscription(text).map(|(cfg, _)| cfg)
     }
 }
 
@@ -407,6 +406,9 @@ pub struct Subscription {
     /// 启用开关：禁用的订阅不参与生效配置（老配置文件缺省为 true）
     #[serde(default = "default_true")]
     pub enabled: bool,
+    /// 识别出的订阅格式：tvbox | libretv | lunatv（老配置文件缺省为 None）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
     pub config: TvboxConfig,
 }
 

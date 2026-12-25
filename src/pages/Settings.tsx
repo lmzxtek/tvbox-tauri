@@ -184,7 +184,7 @@ export default function Settings() {
       <div className="section-title">
         <b>配置源</b>
         <span className="section-hint">
-          支持 TVBox 标准 JSON 与 tvbox-desktop/1 简洁格式
+          支持 TVBox A/B、LibreTV v2、LunaTV(MoonTV) 订阅格式
         </span>
       </div>
       <div className="card" style={{ padding: 18, marginBottom: 12 }}>
@@ -241,6 +241,9 @@ export default function Settings() {
                 </span>
                 {isActive && <span className="badge">使用中</span>}
                 {!s.enabled && <span className="badge gray">已停用</span>}
+                {s.format && s.format !== "tvbox" && (
+                  <span className="badge">{s.format.toUpperCase()}</span>
+                )}
                 <span className="badge gray">
                   站点 {s.config.sites.length} · 直播 {s.config.lives?.length ?? 0} · 解析 {s.config.parses?.length ?? 0}
                 </span>

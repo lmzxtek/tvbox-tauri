@@ -13,6 +13,7 @@
 │  commands.rs（25 个命令，薄封装）                                                  │
 │    ├─ 订阅: get_app_state / add_subscription_{url,local,raw} /                   │
 │    │        remove / set_active / refresh                                        │
+│    │        └─ subscription_format.rs（TVBox / LibreTV / LunaTV 适配器）           │
 │    ├─ 内容: get_home_sections / get_categories / get_videolist / get_detail      │
 │    ├─ 搜索: aggregate_search（并发调度）                                          │
 │    ├─ 直播: get_live_channels / speed_test_lines / resolve_room_url              │
@@ -30,11 +31,13 @@
 
 ### 1. 订阅生命周期
 ```
-添加(URL/本地/粘贴) → fetch_text(GBK兜底) → TvboxConfig::parse_json
-  → sites[].normalize()（type 归一化 kind + unsupported_reason）
-  → 存 RuntimeState + subscriptions.json → 前端 reloadState
+添加(URL/本地/粘贴) → fetch_text(GBK兜底) → subscription_format::parse_subscription_with_hint
+  ├─ 地址提示 / 内容结构识别：TVBox A/B | LibreTV(sources) | LunaTV(api_site, 支持 Base58)
+  ├─ 适配器转换为统一 TvboxConfig（sites / lives）
+  └─ sites[].normalize()（type 归一化 kind + unsupported_reason）
+  → 存 RuntimeState + subscriptions.json（含 Subscription.format）→ 前端 reloadState
 ```
-激活订阅只切换 `active_id`；所有内容命令都从 `active_config()` 取站点。
+激活订阅只切换 `active_id`；所有内容命令都从 `active_config()` 取站点。字段映射详见 `docs/SUBSCRIPTION-FORMATS.md`。
 
 ### 2. 分类浏览
 ```

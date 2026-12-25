@@ -27,6 +27,7 @@ reqwest = { version = "0.12", default-features = false, features = [
   "json",
 ] }
 encoding_rs = "0.8"
+bs58 = "0.5"
 regex = "1"
 scraper = "0.20"
 thiserror = "1"

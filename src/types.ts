@@ -62,6 +62,7 @@ export interface SiteConfig {
   key: string;
   name: string;
   api: string;
+  detail?: string | null;
   kind: string;
   searchable: number;
   quick_search: number;
@@ -110,6 +111,8 @@ export interface Subscription {
   created_at: number;
   updated_at: number;
   enabled: boolean;
+  /** 识别出的订阅格式：tvbox | libretv | lunatv（老配置可缺省） */
+  format?: string | null;
   config: TvboxConfig;
 }
 

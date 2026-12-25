@@ -2,8 +2,18 @@
 use crate::error::{AppError, AppResult};
 use crate::models::*;
 use crate::state::{AppState, RuntimeState};
+use crate::subscription_format::{parse_subscription, parse_subscription_with_hint, SubscriptionFormat};
 use serde::Serialize;
 use tauri::Manager;
+
+/// 按订阅地址提示解析（ltv1/libretv.json -> LibreTV，mtv1/lunatv.json -> LunaTV），
+/// 地址无特征时纯粹按内容结构识别；两种路径都回退兼容原生 TVBox A/B。
+fn parse_for_url(
+    text: &str,
+    url: &str,
+) -> AppResult<(TvboxConfig, SubscriptionFormat)> {
+    parse_subscription_with_hint(text, SubscriptionFormat::from_url(url))
+}
 
 #[derive(Serialize, Default)]
 pub struct HomeSectionData {
@@ -44,7 +54,7 @@ pub async fn add_subscription_url(
         return Err(AppError::msg("订阅地址必须是 http(s) 链接"));
     }
     let text = crate::http::fetch_text(&state.client, &url, &state.effective_ua(), &Default::default(), 20).await?;
-    let cfg = TvboxConfig::parse_json(&text)?;
+    let (cfg, fmt) = parse_for_url(&text, &url)?;
     let sub = Subscription {
         id: crate::storage::gen_id(),
         name: cfg.name.clone().unwrap_or_else(|| url.clone()),
@@ -52,6 +62,7 @@ pub async fn add_subscription_url(
         created_at: crate::storage::now(),
         updated_at: crate::storage::now(),
         enabled: true,
+        format: Some(fmt.as_str().into()),
         config: cfg,
     };
     with_runtime(&state, |rt| {
@@ -73,7 +84,7 @@ pub async fn add_subscription_local(
 ) -> AppResult<Subscription> {
     let text = std::fs::read_to_string(&path)
         .map_err(|e| AppError::msg(format!("读取本地配置失败: {e}")))?;
-    let cfg = TvboxConfig::parse_json(&text)?;
+    let (cfg, fmt) = parse_for_url(&text, &path)?;
     let name = cfg
         .name
         .clone()
@@ -88,6 +99,7 @@ pub async fn add_subscription_local(
         created_at: crate::storage::now(),
         updated_at: crate::storage::now(),
         enabled: true,
+        format: Some(fmt.as_str().into()),
         config: cfg,
     };
     with_runtime(&state, |rt| {
@@ -108,7 +120,7 @@ pub async fn add_subscription_raw(
     json_text: String,
     name: Option<String>,
 ) -> AppResult<Subscription> {
-    let cfg = TvboxConfig::parse_json(&json_text)?;
+    let (cfg, fmt) = parse_subscription(&json_text)?;
     let sub = Subscription {
         id: crate::storage::gen_id(),
         name: name
@@ -119,6 +131,7 @@ pub async fn add_subscription_raw(
         created_at: crate::storage::now(),
         updated_at: crate::storage::now(),
         enabled: true,
+        format: Some(fmt.as_str().into()),
         config: cfg,
     };
     with_runtime(&state, |rt| {
@@ -231,15 +244,15 @@ pub async fn refresh_subscription(
             .ok_or_else(|| AppError::msg("订阅不存在"))?;
         sub
     };
-    let cfg = if sub.id == crate::builtin::BUILTIN_ID {
-        Ok(crate::builtin::builtin_config())
+    let (cfg, fmt) = if sub.id == crate::builtin::BUILTIN_ID {
+        Ok((crate::builtin::builtin_config(), SubscriptionFormat::Tvbox))
     } else if sub.url.starts_with("http://") || sub.url.starts_with("https://") {
         let text = crate::http::fetch_text(&state.client, &sub.url, &state.effective_ua(), &Default::default(), 20).await?;
-        TvboxConfig::parse_json(&text)
+        parse_for_url(&text, &sub.url)
     } else if std::path::Path::new(&sub.url).exists() {
         let text = std::fs::read_to_string(&sub.url)
             .map_err(|e| AppError::msg(format!("读取本地配置失败: {e}")))?;
-        TvboxConfig::parse_json(&text)
+        parse_for_url(&text, &sub.url)
     } else {
         Err(AppError::msg("订阅源不可刷新（粘贴的配置请删除后重新添加）"))
     }?;
@@ -248,6 +261,7 @@ pub async fn refresh_subscription(
     let cfg = merge_refreshed(sub.config.clone(), cfg);
     let updated = Subscription {
         updated_at: crate::storage::now(),
+        format: Some(fmt.as_str().into()),
         config: cfg,
         ..sub
     };

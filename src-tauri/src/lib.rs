@@ -16,6 +16,7 @@ pub mod settings;
 pub mod sniffer;
 pub mod state;
 pub mod storage;
+pub mod subscription_format;
 
 use state::{AppState, RuntimeState, USER_AGENT};
 use std::time::Duration;

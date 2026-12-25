@@ -4,3 +4,10 @@ src-tauri/target/
 src-tauri/gen/schemas/
 *.log
 .DS_Store
+
+
+*.zip
+*.7z
+*.tar.gz
+*.tar
+*.gz
