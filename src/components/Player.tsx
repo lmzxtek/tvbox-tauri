@@ -1,9 +1,12 @@
 // ArtPlayer + hls.js 播放器封装：自动播放 + 进度回调 + 播完回调 + 广告过滤
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Artplayer from "artplayer";
 import Hls from "hls.js";
 import { createAdFilterLoader } from "../lib/adFilter";
 import type { AdFilterNotice } from "../lib/adFilter";
+import AdFilterBubble from "./AdFilterBubble";
+import type { AdFilterBubbleData } from "./AdFilterBubble";
 import { useApp } from "../store";
 import { DEFAULT_AD_FILTER } from "../types";
 import type { AdFilterSettings } from "../types";
@@ -63,6 +66,9 @@ export default function Player({
   const lastReport = useRef(0);
   const endedRef = useRef(false);
   const lastAdNotice = useRef<{ time: number; text: string }>({ time: 0, text: "" });
+  const [bubble, setBubble] = useState<AdFilterBubbleData | null>(null);
+  const [bubbleHost, setBubbleHost] = useState<HTMLElement | null>(null);
+  const closeBubble = useCallback(() => setBubble(null), []);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   const onEndedRef = useRef(onEnded);
@@ -87,15 +93,19 @@ export default function Player({
         ? {
             m3u8: (video, u, instance) =>
               playM3u8(video, u, instance, (notice) => {
+                // 仅在过滤成功且确实移除了广告片段时提示；过滤失败/误杀回退不会触发
                 if (!notice.adsRemoved) return;
                 const sec = Math.round(notice.adsDuration);
-                const text = `已过滤 ${notice.adsRemoved} 个广告片段（约 ${sec} 秒，${notice.strategy || "规则匹配"}）`;
+                const text = `已过滤 ${notice.adsRemoved} 个广告片段`;
+                const detail = `约 ${sec} 秒 · ${notice.strategy || "规则匹配"}`;
+                const key = `${text}|${detail}`;
                 const now = Date.now();
-                if (lastAdNotice.current.text === text && now - lastAdNotice.current.time < 8000) {
+                // 直播列表频繁刷新时，同一结果 8 秒内只提示一次
+                if (lastAdNotice.current.text === key && now - lastAdNotice.current.time < 8000) {
                   return;
                 }
-                lastAdNotice.current = { time: now, text };
-                art.notice.show = text;
+                lastAdNotice.current = { time: now, text: key };
+                setBubble({ id: now, text, detail });
               }),
           }
         : undefined,
@@ -134,6 +144,13 @@ export default function Player({
       lang: "zh-cn",
     } as ConstructorParameters<typeof Artplayer>[0]);
 
+    // 气泡挂载到 Artplayer 根节点，普通播放与全屏下都能显示
+    const host = document.createElement("div");
+    host.className = "ad-filter-bubble-host";
+    art.template.$player.appendChild(host);
+    setBubbleHost(host);
+    setBubble(null);
+
     art.on("ready", () => {
       if (startPos && startPos > 5) {
         art.currentTime = startPos;
@@ -170,9 +187,21 @@ export default function Player({
       } catch {
         /* 忽略 */
       }
+      host.remove();
+      setBubbleHost(null);
+      setBubble(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
-  return <div className="player-box" ref={boxRef} />;
+  return (
+    <>
+      <div className="player-box" ref={boxRef} />
+      {bubbleHost &&
+        createPortal(
+          <AdFilterBubble data={bubble} onClose={closeBubble} />,
+          bubbleHost
+        )}
+    </>
+  );
 }
