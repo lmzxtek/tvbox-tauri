@@ -27,6 +27,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # 👇 关键：每个平台都装 bun，Windows 才不会报 not recognized
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+          
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
