@@ -17,7 +17,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/", label: "首页", icon: "home" },
       { to: "/browse", label: "分类", icon: "grid" },
-      { to: "/search", label: "聚合搜索", icon: "search" },
+      { to: "/search", label: "聚搜", icon: "search" },
       { to: "/live", label: "直播", icon: "tv" },
       { to: "/local", label: "本地", icon: "play" },
     ],

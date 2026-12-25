@@ -155,13 +155,13 @@ export default function Home() {
                       type="button"
                       className="btn small primary card-continue-btn"
                       title={`继续播放《${h.name}》${h.episode_name ? ` · ${h.episode_name}` : ""}`}
+                      aria-label={`继续播放《${h.name}》`}
                       onClick={() =>
                         // 播放页按 site_key/vod_id 读取历史记录自动恢复线路、集数与进度，无需 URL 参数
                         nav(`/play/${h.site_key}/${h.vod_id}`)
                       }
                     >
-                      <Icon name="play" size="xs" filled />
-                      继续
+                      <Icon name="play" size="sm" filled />
                     </button>
                   }
                 />
