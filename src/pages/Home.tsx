@@ -60,7 +60,6 @@ export default function Home() {
   };
 
   const deleteHistory = async (h: HistoryItem) => {
-    if (!window.confirm(`确定从观看记录中删除《${h.name}》吗？`)) return;
     try {
       await api.removeHistory(h.site_key, h.vod_id);
       toast("已删除观看记录");
@@ -142,6 +141,19 @@ export default function Home() {
                     </>
                   );
                 })()}
+                footer={
+                  <button
+                    type="button"
+                    className="btn small primary card-continue-btn"
+                    title={`继续播放《${h.name}》${h.episode_name ? ` · ${h.episode_name}` : ""}`}
+                    onClick={() =>
+                      // 播放页按 site_key/vod_id 读取历史记录自动恢复线路、集数与进度，无需 URL 参数
+                      nav(`/play/${h.site_key}/${h.vod_id}`)
+                    }
+                  >
+                    ▶ 继续
+                  </button>
+                }
               />
             ))}
           </div>

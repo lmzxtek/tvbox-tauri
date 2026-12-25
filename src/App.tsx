@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { useApp, useScrollMemory } from "./store";
 import { api } from "./api";
+import { useHorizontalScroll } from "./lib/useHorizontalScroll";
 import Sidebar from "./components/Sidebar";
 import Home from "./pages/Home";
 import Browse from "./pages/Browse";
@@ -47,6 +48,9 @@ function ScrollMemory() {
 
 export default function App() {
   const { toasts, reloadAll, settings } = useApp();
+
+  // 全局 Horizontal 区域交互：禁用中键、支持拖动滚动且不误触发单击
+  useHorizontalScroll();
 
   useEffect(() => {
     reloadAll();

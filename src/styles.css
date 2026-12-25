@@ -198,9 +198,15 @@ select.input option { background: var(--card); color: var(--text); }
   border-color: var(--shadow-border);
 }
 
+.poster-card .cover-wrap {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+}
 .poster-card .cover {
   aspect-ratio: 2 / 3;
   width: 100%;
+  height: 100%;
   object-fit: cover;
   display: block;
   background: var(--cover);
@@ -323,6 +329,29 @@ select.input option { background: var(--card); color: var(--text); }
   background: var(--danger);
   color: #fff;
 }
+/* 继续观看卡片右下角：紧凑的「继续」按钮，与左下角集数信息分列两侧 */
+.card-footer {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+}
+.card-continue-btn {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+.card-continue-btn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.card-continue-btn:active {
+  transform: scale(0.96);
+}
 
 /* ---------- 首页横向推荐 ---------- */
 .section { margin-bottom: 30px; }
@@ -341,6 +370,16 @@ select.input option { background: var(--card); color: var(--text); }
   padding-bottom: 6px;
 }
 .hscroll .poster-card { width: 128px; flex-shrink: 0; }
+
+/* 水平滚动区域：可拖动光标与拖动中反馈 */
+.hscroll-draggable { cursor: grab; }
+.hscroll-draggable button { cursor: pointer; }
+.hscroll-dragging,
+.hscroll-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.hscroll-dragging img { pointer-events: none; }
 
 /* ---------- 详情页 ---------- */
 .detail-layout { display: grid; grid-template-columns: 220px 1fr; gap: 24px; }
@@ -422,20 +461,24 @@ select.input option { background: var(--card); color: var(--text); }
 }
 .ad-filter-bubble {
   position: absolute;
-  top: 54px;
-  right: 14px;
+  /* 左上角：按播放器高度自适应，避免贴边，也远离底部控制栏与右上角设置/PiP 按钮 */
+  top: clamp(10px, 7%, 54px);
+  left: clamp(8px, 2%, 16px);
+  right: auto;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  max-width: min(320px, calc(100% - 28px));
+  max-width: min(300px, calc(100% - 24px));
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(24, 28, 36, 0.92);
-  border: 1px solid rgba(22, 163, 74, 0.55);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  color: #e6e8ee;
+  /* 背景透明度 0.62（0.55–0.70 区间），减轻对视频画面的遮挡 */
+  background: rgba(24, 28, 36, 0.62);
+  border: 1px solid rgba(22, 163, 74, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  color: #f3f4f6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   pointer-events: auto;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(4px);
   animation: adBubbleIn 0.22s ease-out;
 }
 .ad-filter-bubble.leaving {
@@ -586,6 +629,9 @@ select.input option { background: var(--card); color: var(--text); }
   .settings-panel { padding: 12px 16px 16px; }
   .settings-tabs { align-self: stretch; }
   .settings-tab { padding: 7px 12px; }
+  .ad-filter-bubble { padding: 8px 10px; gap: 8px; }
+  .ad-filter-bubble-title { font-size: 12px; }
+  .ad-filter-bubble-sub { font-size: 10px; }
 }
 
 .sub-item {

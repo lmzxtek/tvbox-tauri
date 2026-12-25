@@ -14,6 +14,8 @@ interface Props {
   onClick?: () => void;
   /** 右上角操作按钮区（点击不触发卡片跳转） */
   actions?: ReactNode;
+  /** 卡片底部附加区（如「继续」按钮，点击不触发卡片跳转） */
+  footer?: ReactNode;
 }
 
 export default function PosterCard({
@@ -23,6 +25,7 @@ export default function PosterCard({
   width,
   onClick,
   actions,
+  footer,
 }: Props) {
   const nav = useNavigate();
   const pct =
@@ -37,26 +40,33 @@ export default function PosterCard({
       onClick={onClick ?? (() => nav(`/detail/${card.site_key}/${card.vod_id}`))}
       title={card.name}
     >
-      {card.pic ? (
-        <img
-          className="cover"
-          src={card.pic}
-          alt={card.name}
-          loading="lazy"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = "none";
-          }}
-        />
-      ) : (
-        <div className="cover-empty">▶</div>
-      )}
-      {card.remarks && <span className="remarks-badge">{card.remarks}</span>}
-      {showSite && <span className="site-badge">{card.site_name}</span>}
-      {actions && (
-        <div className="card-actions" onClick={(e) => e.stopPropagation()}>
-          {actions}
-        </div>
-      )}
+      <div className="cover-wrap">
+        {card.pic ? (
+          <img
+            className="cover"
+            src={card.pic}
+            alt={card.name}
+            loading="lazy"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+            }}
+          />
+        ) : (
+          <div className="cover-empty">▶</div>
+        )}
+        {card.remarks && <span className="remarks-badge">{card.remarks}</span>}
+        {showSite && <span className="site-badge">{card.site_name}</span>}
+        {actions && (
+          <div className="card-actions" onClick={(e) => e.stopPropagation()}>
+            {actions}
+          </div>
+        )}
+        {footer && (
+          <div className="card-footer" onClick={(e) => e.stopPropagation()}>
+            {footer}
+          </div>
+        )}
+      </div>
       {pct > 0 && (
         <div className="progress-bar">
           <i style={{ width: `${pct}%` }} />
