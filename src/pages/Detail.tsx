@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import EpisodeGrid from "../components/EpisodeGrid";
 import { useApp } from "../store";
 import { getSourcePool } from "./pool";
 import type { PoolEntry, VideoDetail } from "../types";
@@ -213,9 +214,9 @@ export default function Detail() {
         </div>
       )}
 
-      {/* 下：选集（当前站点的线路 + 集数） */}
+      {/* 下：线路与选集 */}
       <div className="section-title" style={{ marginTop: 26 }}>
-        <b>选集</b>
+        <b>播放源与选集</b>
         <div className="spacer" />
         <span className="section-hint">点击集数进入播放页内嵌播放</span>
       </div>
@@ -236,22 +237,14 @@ export default function Detail() {
         </div>
 
         {src && (
-          <div className="ep-grid">
-            {src.episodes.map((ep, ei) => (
-              <span
-                key={ei}
-                className="ep-btn"
-                onClick={() =>
-                  nav(
-                    `/play/${detail.site_key}/${detail.vod_id}?src=${lineIdx}&ep=${ei}&auto=1`
-                  )
-                }
-                title={ep.url}
-              >
-                {ep.name}
-              </span>
-            ))}
-          </div>
+          <EpisodeGrid
+            episodes={src.episodes}
+            onSelect={(ei) =>
+              nav(
+                `/play/${detail.site_key}/${detail.vod_id}?src=${lineIdx}&ep=${ei}&auto=1`
+              )
+            }
+          />
         )}
       </div>
     </div>

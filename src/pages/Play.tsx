@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Player from "../components/Player";
+import EpisodeGrid from "../components/EpisodeGrid";
 import { api, openExternal } from "../api";
 import { useApp } from "../store";
 import { isRoomUrl } from "../types";
@@ -472,27 +473,14 @@ export default function Play() {
             )}
           </div>
 
-          {/* 选集网格（当前线路） */}
-          <div className="row" style={{ margin: "14px 0 8px" }}>
-            <b style={{ fontSize: 14 }}>选集</b>
-            <div className="spacer" />
-            <span style={{ color: "var(--text3)", fontSize: 12 }}>
-              共 {totalEp} 集
-            </span>
-          </div>
+          {/* 选集网格（当前线路，含排序切换与分组） */}
           {src && (
-            <div className="ep-grid side-ep-grid">
-              {src.episodes.map((ep, ei) => (
-                <span
-                  key={ei}
-                  className={`ep-btn ${ei === epIdx ? "active" : ""}`}
-                  onClick={() => playEpisode(sourceIdx, ei)}
-                  title={ep.url}
-                >
-                  {ep.name}
-                </span>
-              ))}
-            </div>
+            <EpisodeGrid
+              episodes={src.episodes}
+              activeIndex={epIdx}
+              onSelect={(ei) => playEpisode(sourceIdx, ei)}
+              className="side-ep-grid"
+            />
           )}
         </div>
       </div>
