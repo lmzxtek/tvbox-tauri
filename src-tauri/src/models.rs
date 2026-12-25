@@ -43,6 +43,27 @@ mod lenient {
             num_of(&v).map(|f| f as i32)
         })
     }
+
+    /// CMS 变体分类 ID 可能是 "movie" / "netflix" / 数字 / 数字字符串，统一转字符串
+    pub fn de_string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        let v = serde_json::Value::deserialize(d)?;
+        Ok(match v {
+            serde_json::Value::String(s) => s.trim().to_string(),
+            serde_json::Value::Number(n) => n.to_string(),
+            serde_json::Value::Bool(b) => b.to_string(),
+            _ => String::new(),
+        })
+    }
+
+    /// 部分 CMS 变体接口会在 list / class 中夹带 null 元素，直接反序列化会整包失败
+    pub fn de_vec_non_null<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: serde::de::DeserializeOwned,
+    {
+        let items = Vec::<Option<T>>::deserialize(d)?;
+        Ok(items.into_iter().flatten().collect())
+    }
 }
 
 /// 站点配置。type 字段取值混乱（数字 0-4 / 字符串），先用 Value 接收再归一化。
@@ -106,11 +127,12 @@ impl SiteConfig {
         let is_csp = api_lower.starts_with("csp_") || api_lower.starts_with("csp.");
         let t = match &self.type_raw {
             serde_json::Value::Number(n) => n.as_i64().unwrap_or(-1),
-            serde_json::Value::String(s) => match s.as_str() {
-                "cms" => 3,
-                "html" => 1,
-                "api" => 4,
-                "spider" => 0,
+            serde_json::Value::String(s) => match s.to_lowercase().as_str() {
+                "cms" | "maccms" | "apple" | "apples" | "苹果cms" => 3,
+                "html" | "web" | "rule" | "rules" | "page" => 1,
+                "api" | "json" => 4,
+                "spider" | "jar" | "aggregate" => 0,
+                "other" => 2,
                 other => other.parse().unwrap_or(-1),
             },
             _ => -1,
@@ -144,6 +166,12 @@ impl SiteConfig {
     /// cms / api 归为同一处理路径（JSON 苹果CMS 协议）
     pub fn is_cms(&self) -> bool {
         matches!(self.kind.as_str(), "cms" | "api")
+    }
+
+    /// CMS 变体（type 4 / api）：如 Omnibox/obx1 的 /api/tvbox/source/ 接口，
+    /// 详情需 ac=detail&ids=，播放地址可能经过 percent-encode 并带 ||| 附加段。
+    pub fn is_cms_variant(&self) -> bool {
+        self.kind == "api" || self.api.to_lowercase().contains("/api/tvbox/source/")
     }
 }
 
@@ -250,8 +278,8 @@ impl TvboxConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CmsClass {
-    #[serde(default, rename = "type_id", deserialize_with = "lenient::de_i64")]
-    pub type_id: i64,
+    #[serde(default, rename = "type_id", deserialize_with = "lenient::de_string")]
+    pub type_id: String,
     #[serde(default, rename = "type_name")]
     pub type_name: String,
 }
@@ -296,9 +324,9 @@ pub struct CmsListResponse {
     pub pagecount: i64,
     #[serde(default, deserialize_with = "lenient::de_i64")]
     pub total: i64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_vec_non_null")]
     pub list: Vec<CmsVod>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::de_vec_non_null")]
     pub class: Vec<CmsClass>,
 }
 

@@ -280,7 +280,7 @@ export default function Settings() {
       <div className="section-title">
         <b>配置源</b>
         <span className="section-hint">
-          支持 TVBox A/B、LibreTV v2、LunaTV(MoonTV) 订阅格式
+          支持 TVBox A/B、CMS 变体（如 https://sub.zwdk.org/obx1）、LibreTV v2、LunaTV(MoonTV) 订阅格式
         </span>
       </div>
       <div className="card" style={{ padding: 18, marginBottom: 12 }}>
@@ -288,7 +288,7 @@ export default function Settings() {
           <input
             className="input"
             style={{ flex: 1, minWidth: 320 }}
-            placeholder="订阅链接，如 https://example.com/config.json"
+            placeholder="订阅链接，如 https://sub.zwdk.org/obx1 或 https://example.com/config.json"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addUrl()}
@@ -338,7 +338,9 @@ export default function Settings() {
                 {isActive && <span className="badge">使用中</span>}
                 {!s.enabled && <span className="badge gray">已停用</span>}
                 {s.format && s.format !== "tvbox" && (
-                  <span className="badge">{s.format.toUpperCase()}</span>
+                  <span className="badge">
+                    {s.format === "cms_variant" ? "CMS 变体" : s.format.toUpperCase()}
+                  </span>
                 )}
                 <span className="badge gray">
                   站点 {s.config.sites.length} · 直播 {s.config.lives?.length ?? 0} · 解析 {s.config.parses?.length ?? 0}

@@ -46,7 +46,7 @@ export interface PagedVideos {
 }
 
 export interface CmsClass {
-  type_id: number;
+  type_id: string;
   type_name: string;
 }
 

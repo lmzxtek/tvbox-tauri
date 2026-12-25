@@ -33,20 +33,28 @@ fn timeout_of(site: &SiteConfig) -> u64 {
 
 /// 解析 api 地址：返回 (基础地址, 是否占位符模板)
 fn split_template(api: &str) -> (String, bool) {
-    let has = api.contains("{ac}")
-        || api.contains("{wd}")
-        || api.contains("{pg}")
-        || api.contains("{t}")
-        || api.contains("{ids}");
-    (api.to_string(), has)
+    const PLACEHOLDERS: [&str; 14] = [
+        "{ac}", "{wd}", "{kw}", "{key}", "{keyword}", "{pg}", "{page}", "{t}", "{type}",
+        "{typeid}", "{class}", "{ids}", "{id}", "{h}",
+    ];
+    (api.to_string(), PLACEHOLDERS.iter().any(|k| api.contains(k)))
 }
 
 fn apply_template(tpl: &str, ac: &str, t: &str, pg: &str, wd: &str, ids: &str) -> String {
     tpl.replace("{ac}", ac)
         .replace("{t}", t)
+        .replace("{type}", t)
+        .replace("{typeid}", t)
+        .replace("{class}", t)
         .replace("{pg}", pg)
+        .replace("{page}", pg)
         .replace("{wd}", wd)
+        .replace("{kw}", wd)
+        .replace("{key}", wd)
+        .replace("{keyword}", wd)
         .replace("{ids}", ids)
+        .replace("{id}", ids)
+        .replace("{h}", "")
 }
 
 fn join_query(base: &str, kv: &[(&str, String)]) -> String {
@@ -78,24 +86,27 @@ pub fn url_encode(s: &str) -> String {
     out
 }
 
-/// 构造 CMS 请求 URL。ac: "list" | "videolist"
-pub fn build_cms_url(site: &SiteConfig, ac: &str, t: i64, pg: i64, wd: &str, ids: &str) -> String {
+/// 构造 CMS 请求 URL。ac: "list" | "videolist" | "detail"
+/// t 支持字符串分类 ID（CMS 变体如 obx1 的 "movie"/"tv"/"netflix"）。
+pub fn build_cms_url(site: &SiteConfig, ac: &str, t: &str, pg: i64, wd: &str, ids: &str) -> String {
     let (tpl, is_tpl) = split_template(&site.api);
     let enc_wd = url_encode(wd);
+    let enc_t = url_encode(t);
+    let enc_ids = url_encode(ids);
     if is_tpl {
-        return apply_template(&tpl, ac, &t.to_string(), &pg.to_string(), &enc_wd, ids);
+        return apply_template(&tpl, ac, &enc_t, &pg.to_string(), &enc_wd, &enc_ids);
     }
     let mut kv: Vec<(&str, String)> = vec![("ac", ac.to_string())];
-    if ac == "videolist" {
-        if t > 0 {
-            kv.push(("t", t.to_string()));
+    if ac != "list" {
+        if !t.is_empty() {
+            kv.push(("t", enc_t));
         }
         kv.push(("pg", pg.to_string()));
         if !wd.is_empty() {
             kv.push(("wd", enc_wd));
         }
         if !ids.is_empty() {
-            kv.push(("ids", ids.to_string()));
+            kv.push(("ids", enc_ids));
         }
     }
     join_query(&tpl, &kv)
@@ -168,11 +179,11 @@ pub async fn fetch_categories(
     if !site.is_cms() {
         return Err(AppError::msg("该站点不是 CMS 类型"));
     }
-    let url = build_cms_url(site, "list", 0, 1, "", "");
+    let url = build_cms_url(site, "list", "", 1, "", "");
     let resp = fetch_cms(client, ua, site, &url).await?;
     if resp.class.is_empty() {
         // 部分 CMS list 接口为空时回退 videolist 带回 class
-        let url2 = build_cms_url(site, "videolist", 0, 1, "", "");
+        let url2 = build_cms_url(site, "videolist", "", 1, "", "");
         let resp2 = fetch_cms(client, ua, site, &url2).await?;
         if resp2.class.is_empty() {
             return Err(AppError::msg("站点未返回分类信息"));
@@ -186,7 +197,7 @@ pub async fn fetch_videolist(
     client: &reqwest::Client,
     ua: &str,
     site: &SiteConfig,
-    type_id: i64,
+    type_id: &str,
     page: i64,
 ) -> AppResult<PagedVideos> {
     let url = build_cms_url(site, "videolist", type_id, page, "", "");
@@ -205,26 +216,14 @@ pub async fn search_cms(
     site: &SiteConfig,
     wd: &str,
 ) -> AppResult<Vec<VideoCard>> {
-    let url = build_cms_url(site, "videolist", 0, 1, wd, "");
+    let url = build_cms_url(site, "videolist", "", 1, wd, "");
     let resp = fetch_cms(client, ua, site, &url).await?;
     Ok(resp.list.into_iter().map(|v| vod_to_card(site, v)).collect())
 }
 
-pub async fn fetch_detail(
-    client: &reqwest::Client,
-    ua: &str,
-    site: &SiteConfig,
-    vod_id: i64,
-) -> AppResult<VideoDetail> {
-    let url = build_cms_url(site, "videolist", 0, 1, "", &vod_id.to_string());
-    let resp = fetch_cms(client, ua, site, &url).await?;
-    let vod: CmsVod = resp
-        .list
-        .into_iter()
-        .find(|v| v.vod_id == vod_id)
-        .ok_or_else(|| AppError::msg("详情未找到该视频"))?;
+fn vod_to_detail(site: &SiteConfig, vod: CmsVod) -> VideoDetail {
     let sources = parse_play_urls(&vod.vod_play_from, &vod.vod_play_url);
-    Ok(VideoDetail {
+    VideoDetail {
         site_key: site.key.clone(),
         site_name: site.name.clone(),
         vod_id: vod.vod_id,
@@ -245,7 +244,39 @@ pub async fn fetch_detail(
             .unwrap_or_default(),
         type_name: vod.type_name,
         sources,
-    })
+    }
+}
+
+pub async fn fetch_detail(
+    client: &reqwest::Client,
+    ua: &str,
+    site: &SiteConfig,
+    vod_id: i64,
+) -> AppResult<VideoDetail> {
+    // CMS 变体（type 4 / api，如 obx1）详情使用 ac=detail&ids=，
+    // 标准苹果 CMS 使用 ac=videolist&ids=；两种路径互为兜底。
+    let primary = if site.is_cms_variant() { "detail" } else { "videolist" };
+    let fallback = if site.is_cms_variant() { "videolist" } else { "detail" };
+    let mut first_match: Option<CmsVod> = None;
+    for ac in [primary, fallback] {
+        let url = build_cms_url(site, ac, "", 1, "", &vod_id.to_string());
+        let Ok(resp) = fetch_cms(client, ua, site, &url).await else {
+            continue;
+        };
+        let Some(vod) = resp.list.into_iter().find(|v| v.vod_id == vod_id) else {
+            continue;
+        };
+        if !vod.vod_play_url.trim().is_empty() {
+            return Ok(vod_to_detail(site, vod));
+        }
+        if first_match.is_none() {
+            first_match = Some(vod);
+        }
+    }
+    match first_match {
+        Some(vod) => Ok(vod_to_detail(site, vod)),
+        None => Err(AppError::msg("详情未找到该视频")),
+    }
 }
 
 /// 仅非 http(s) 地址才标记为网页线路。
@@ -254,6 +285,40 @@ pub async fn fetch_detail(
 fn is_web_url(url: &str) -> bool {
     let lower = url.trim().to_lowercase();
     !(lower.starts_with("http://") || lower.starts_with("https://"))
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// 解码 percent-encode（如 obx1 返回的 https%3A%2F%2F...%2Findex.m3u8）
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// 归一化 CMS 变体播放地址：去掉 `|||签名/附加信息` 并做 percent-decode
+pub fn normalize_episode_url(raw: &str) -> String {
+    let cleaned = raw.split("|||").next().unwrap_or(raw).trim();
+    percent_decode(cleaned)
 }
 
 /// 解析 vod_play_from / vod_play_url
@@ -285,6 +350,7 @@ pub fn parse_play_urls(from: &str, urls: &str) -> Vec<PlaySource> {
                 Some((n, u)) => (n.trim().to_string(), u.trim().to_string()),
                 None => (format!("第{}集", ei + 1), ep.to_string()),
             };
+            let url = normalize_episode_url(&url);
             if url.is_empty() {
                 continue;
             }
@@ -319,9 +385,9 @@ mod tests {
     fn test_build_url_plain() {
         let mut site = SiteConfig::default();
         site.api = "https://x.com/api.php/provide/vod".into();
-        let u = build_cms_url(&site, "videolist", 6, 2, "", "");
+        let u = build_cms_url(&site, "videolist", "6", 2, "", "");
         assert_eq!(u, "https://x.com/api.php/provide/vod?ac=videolist&t=6&pg=2");
-        let u2 = build_cms_url(&site, "videolist", 0, 1, "海贼", "");
+        let u2 = build_cms_url(&site, "videolist", "", 1, "海贼", "");
         assert_eq!(
             u2,
             "https://x.com/api.php/provide/vod?ac=videolist&pg=1&wd=%E6%B5%B7%E8%B4%BC"
@@ -332,7 +398,48 @@ mod tests {
     fn test_build_url_template() {
         let mut site = SiteConfig::default();
         site.api = "https://x.com/vod?ac={ac}&t={t}&pg={pg}&wd={wd}&ids={ids}".into();
-        let u = build_cms_url(&site, "list", 0, 1, "", "");
+        let u = build_cms_url(&site, "list", "0", 1, "", "");
         assert_eq!(u, "https://x.com/vod?ac=list&t=0&pg=1&wd=&ids=");
+    }
+
+    #[test]
+    fn test_cms_variant_url_and_encoded_play_urls() {
+        let mut site = SiteConfig::default();
+        site.api = "https://obox.zwdk.org/api/tvbox/source/1?conv=2&token=abc".into();
+        site.type_raw = serde_json::json!(4);
+        site.normalize();
+        assert!(site.is_cms_variant());
+        assert_eq!(
+            build_cms_url(&site, "detail", "", 1, "", "576088"),
+            "https://obox.zwdk.org/api/tvbox/source/1?conv=2&token=abc&ac=detail&pg=1&ids=576088"
+        );
+        assert_eq!(
+            build_cms_url(&site, "videolist", "movie", 2, "", ""),
+            "https://obox.zwdk.org/api/tvbox/source/1?conv=2&token=abc&ac=videolist&t=movie&pg=2"
+        );
+        let from = "高清线路1$$$高清线路2";
+        let urls = "第01集$https%3A%2F%2Fsvip.example.com%2Findex.m3u8%3Ftoken%3Da%26b%3D1|||eyJzaWQiOiI1NzYwODgifQ#第02集$https%3A%2F%2Fsvip.example.com%2F2.m3u8$$$第01集$https%3A%2F%2Fv2.example.com%2F1.m3u8";
+        let sources = parse_play_urls(from, urls);
+        assert_eq!(sources.len(), 2);
+        assert_eq!(sources[0].name, "高清线路1");
+        assert_eq!(sources[0].episodes.len(), 2);
+        assert_eq!(sources[0].episodes[0].url, "https://svip.example.com/index.m3u8?token=a&b=1");
+        assert_eq!(sources[0].episodes[1].url, "https://svip.example.com/2.m3u8");
+        assert_eq!(sources[1].episodes[0].url, "https://v2.example.com/1.m3u8");
+        assert!(!sources[0].episodes[0].is_web);
+    }
+
+    #[test]
+    fn test_cms_variant_response_with_null_and_string_class() {
+        let payload = r#"{
+            "class": [null, {"type_id": "movie", "type_name": "选电影"}, {"type_id": 2, "type_name": "电视剧"}],
+            "list": [null, {"vod_id": "576088", "vod_name": "无声的回响", "vod_play_from": "", "vod_play_url": ""}]
+        }"#;
+        let resp: crate::models::CmsListResponse = serde_json::from_str(payload).unwrap();
+        assert_eq!(resp.class.len(), 2);
+        assert_eq!(resp.class[0].type_id, "movie");
+        assert_eq!(resp.class[1].type_id, "2");
+        assert_eq!(resp.list.len(), 1);
+        assert_eq!(resp.list[0].vod_id, 576088);
     }
 }

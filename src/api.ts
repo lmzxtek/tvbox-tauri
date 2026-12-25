@@ -42,7 +42,7 @@ export const api = {
   getHomeSections: () => invoke<HomeSectionData[]>("get_home_sections"),
   getCategories: (siteKey: string) =>
     invoke<CmsClass[]>("get_categories", { siteKey }),
-  getVideolist: (siteKey: string, typeId: number, page: number) =>
+  getVideolist: (siteKey: string, typeId: string, page: number) =>
     invoke<PagedVideos>("get_videolist", { siteKey, typeId, page }),
   getDetail: (siteKey: string, vodId: number) =>
     invoke<VideoDetail>("get_detail", { siteKey, vodId }),
@@ -93,6 +93,8 @@ export const api = {
     }),
   openInBrowser: (url: string) => invoke<void>("open_in_browser", { url }),
   setTheme: (theme: string) => invoke<void>("set_theme", { theme }),
+  setAlwaysOnTop: (onTop: boolean) =>
+    invoke<boolean>("set_window_always_on_top", { onTop }),
 
   // 解析接口 / AI 总结
   resolveParse: (parseUrl: string, pageUrl: string) =>

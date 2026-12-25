@@ -42,7 +42,7 @@ export default function Browse() {
   }, [sites, current, setCurrent, resetBrowse]);
 
   const loadList = useCallback(
-    async (siteKey: string, typeId: number, pg: number) => {
+    async (siteKey: string, typeId: string, pg: number) => {
       setLoading(true);
       patchView(siteKey, { data: null });
       try {
@@ -66,7 +66,7 @@ export default function Browse() {
       try {
         const cls = await api.getCategories(curSite.key);
         if (!alive) return;
-        const first = cls[0]?.type_id ?? 0;
+        const first = cls[0]?.type_id ?? "";
         patchView(curSite.key, { classes: cls, classId: first, page: 1 });
         loadList(curSite.key, first, 1);
       } catch (e) {
@@ -79,7 +79,7 @@ export default function Browse() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curSite?.key, patchView, toast]);
 
-  const switchClass = (id: number) => {
+  const switchClass = (id: string) => {
     if (!curSite) return;
     patchView(curSite.key, { classId: id, page: 1 });
     loadList(curSite.key, id, 1);

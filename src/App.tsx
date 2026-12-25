@@ -10,6 +10,7 @@ import { useApp, useScrollMemory } from "./store";
 import { api } from "./api";
 import { useHorizontalScroll } from "./lib/useHorizontalScroll";
 import Sidebar from "./components/Sidebar";
+import AlwaysOnTopButton from "./components/AlwaysOnTopButton";
 import Home from "./pages/Home";
 import Browse from "./pages/Browse";
 import Sources from "./pages/Sources";
@@ -83,6 +84,7 @@ export default function App() {
     <HashRouter>
       <div className="app">
         <Sidebar />
+        <AlwaysOnTopButton />
         <main className="main">
           <ScrollMemory />
           <Routes>

@@ -84,6 +84,7 @@ pub fn run() {
             commands::check_update,
             commands::open_in_browser,
             commands::set_theme,
+            commands::set_window_always_on_top,
             commands::resolve_parse,
             commands::ai_summary,
             commands::add_favorite,

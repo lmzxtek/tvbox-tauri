@@ -474,6 +474,20 @@ pub async fn set_theme(app: tauri::AppHandle, theme: String) -> AppResult<()> {
     Ok(())
 }
 
+/// 切换主窗口置顶状态，返回实际生效的置顶状态
+#[tauri::command]
+pub async fn set_window_always_on_top(
+    app: tauri::AppHandle,
+    on_top: bool,
+) -> AppResult<bool> {
+    if let Some(w) = app.get_webview_window("main") {
+        w.set_always_on_top(on_top)
+            .map_err(|e| AppError::msg(format!("设置窗口置顶失败: {e}")))?;
+        return Ok(w.is_always_on_top().unwrap_or(on_top));
+    }
+    Ok(false)
+}
+
 // ---------------- 首页 / 分类 / 详情 ----------------
 
 #[tauri::command]
@@ -520,7 +534,13 @@ pub async fn get_home_sections(
             async move {
                 let items = match tokio::time::timeout(
                     std::time::Duration::from_secs(12),
-                    crate::cms::fetch_videolist(&client, &ua, &site, type_id.unwrap_or(0), 1),
+                    crate::cms::fetch_videolist(
+                        &client,
+                        &ua,
+                        &site,
+                        &type_id.unwrap_or(0).to_string(),
+                        1,
+                    ),
                 )
                 .await
                 {
@@ -566,7 +586,7 @@ pub async fn get_categories(
 pub async fn get_videolist(
     state: tauri::State<'_, AppState>,
     site_key: String,
-    type_id: i64,
+    type_id: String,
     page: i64,
 ) -> AppResult<PagedVideos> {
     let cfg = {
@@ -581,7 +601,7 @@ pub async fn get_videolist(
     if !site.is_cms() {
         return Err(AppError::msg("该站点不支持列表浏览"));
     }
-    crate::cms::fetch_videolist(&state.client, &state.effective_ua(), &site, type_id, page).await
+    crate::cms::fetch_videolist(&state.client, &state.effective_ua(), &site, &type_id, page).await
 }
 
 #[tauri::command]

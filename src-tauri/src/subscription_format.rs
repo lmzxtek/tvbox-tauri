@@ -1,6 +1,7 @@
 // 订阅格式适配器：参考 NextTV 的适配器注册思路，把不同生态的订阅统一归一化为 TvboxConfig。
 // 支持：
 //   - TVBox A/B 格式（sites / lives / parses / tvboxDesktop）— 沿用原有 serde 反序列化
+//   - CMS 变体格式（type 4 / api，如 https://sub.zwdk.org/obx1 的 Omnibox 订阅）
 //   - LibreTV v2 格式（name / version / sources[] / liveSources[]）
 //   - LunaTV / MoonTV 格式（cache_time / api_site{} / custom_category[] / lives{}）
 use crate::error::{AppError, AppResult};
@@ -12,6 +13,7 @@ use std::collections::{BTreeMap, HashSet};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SubscriptionFormat {
     Tvbox,
+    CmsVariant,
     LibreTv,
     LunaTv,
 }
@@ -20,13 +22,15 @@ impl SubscriptionFormat {
     pub fn as_str(self) -> &'static str {
         match self {
             SubscriptionFormat::Tvbox => "tvbox",
+            SubscriptionFormat::CmsVariant => "cms_variant",
             SubscriptionFormat::LibreTv => "libretv",
             SubscriptionFormat::LunaTv => "lunatv",
         }
     }
 
     /// 根据订阅地址推断格式，仅用于结构歧义时消解；实际以内容结构为准。
-    /// 例如 https://sub.zwdk.org/ltv1 -> libretv.json，https://sub.zwdk.org/mtv1 -> lunatv.json
+    /// 例如 https://sub.zwdk.org/ltv1 -> libretv.json，https://sub.zwdk.org/mtv1 -> lunatv.json，
+    /// https://sub.zwdk.org/obx1 -> CMS 变体（Omnibox type 4 API）。
     pub fn from_url(url: &str) -> Option<Self> {
         let parsed = url::Url::parse(url).ok();
         let path_query = parsed
@@ -45,6 +49,12 @@ impl SubscriptionFormat {
         }
         if ["lunatv", "moontv", "mtv1", "mtv2", "/mtv"].iter().any(|k| path_query.contains(k)) {
             return Some(SubscriptionFormat::LunaTv);
+        }
+        if ["obx1", "obx2", "/obx", "cms-variant", "cms_variant"]
+            .iter()
+            .any(|k| path_query.contains(k))
+        {
+            return Some(SubscriptionFormat::CmsVariant);
         }
         None
     }
@@ -69,6 +79,11 @@ pub const ADAPTERS: &[SubscriptionAdapter] = &[
         name: SubscriptionFormat::LunaTv,
         detect: is_lunatv,
         convert: convert_lunatv,
+    },
+    SubscriptionAdapter {
+        name: SubscriptionFormat::CmsVariant,
+        detect: is_cms_variant,
+        convert: convert_cms_variant,
     },
 ];
 
@@ -165,6 +180,59 @@ fn is_lunatv(v: &Value) -> bool {
     v.get("api_site").is_none()
         && (v.get("lives").is_some_and(Value::is_object)
             || v.get("custom_category").is_some_and(Value::is_array))
+}
+
+/// CMS 变体（type 4 / api）：如 https://sub.zwdk.org/obx1 的 Omnibox 订阅，
+/// sites 为 http(s) 接口（常见 /api/tvbox/source/），携带 spider 字段，type 为 4/"api"。
+fn is_cms_variant(v: &Value) -> bool {
+    let Some(sites) = v.get("sites").and_then(Value::as_array) else {
+        return false;
+    };
+    let has_variant_api = sites.iter().any(|s| {
+        s.get("api")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_lowercase()
+            .contains("/api/tvbox/source/")
+    });
+    let has_type4 = sites.iter().any(|s| match s.get("type") {
+        Some(Value::Number(n)) => n.as_i64() == Some(4),
+        Some(Value::String(t)) => {
+            matches!(t.to_lowercase().as_str(), "api" | "json" | "4")
+        }
+        _ => false,
+    });
+    let has_spider = v
+        .get("spider")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.is_empty());
+    (has_variant_api && has_type4)
+        || (has_spider && has_type4 && v.get("format").is_none())
+}
+
+fn convert_cms_variant(v: &Value) -> AppResult<TvboxConfig> {
+    let mut cfg: TvboxConfig = serde_json::from_value(v.clone())
+        .map_err(|e| AppError::Parse(format!("CMS 变体订阅解析失败: {e}")))?;
+    for site in cfg.sites.iter_mut() {
+        if site.api.to_lowercase().contains("/api/tvbox/source/") && site.kind != "api" {
+            site.type_raw = json!(4);
+        }
+    }
+    if cfg.name.as_deref().unwrap_or_default().trim().is_empty() {
+        let omnibox = v
+            .get("spider")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_lowercase()
+            .contains("omnibox");
+        cfg.name = Some(if omnibox {
+            "Omnibox CMS 变体".into()
+        } else {
+            "CMS 变体订阅".into()
+        });
+    }
+    cfg.format = Some("cms-variant/1".into());
+    Ok(cfg)
 }
 
 // ---------- 字段提取与 key 生成 ----------
@@ -497,5 +565,27 @@ mod tests {
         assert_eq!(fmt, SubscriptionFormat::LibreTv);
         assert_eq!(cfg.sites[0].key, "alias");
         assert_eq!(cfg.sites[0].api, "https://a.com/api.php/provide/vod");
+    }
+
+    #[test]
+    fn test_cms_variant_obx1() {
+        // https://sub.zwdk.org/obx1 形态：type 4 + /api/tvbox/source/ + spider + lives
+        let json = r#"{
+          "lives": [{"name": "大陆", "type": 0, "url": "https://live.example.com/iptv.m3u"}],
+          "sites": [
+            {"api": "https://obox.zwdk.org/api/tvbox/source/2131575119909228544?conv=2&token=abc", "filterable": 0, "indexs": 1, "key": "2131575119909228544", "name": "豆瓣推荐", "searchable": 1, "type": 4},
+            {"api": "https://obox.zwdk.org/api/tvbox/source/2131603032482254848?conv=2&token=abc", "filterable": 0, "key": "2131603032482254848", "name": "荐片", "searchable": 1, "type": 4}
+          ],
+          "spider": "https://obox.zwdk.org/Omnibox.jar;md5;16e1a670c0f8ce12bd993c1b488aacde"
+        }"#;
+        let hint = SubscriptionFormat::from_url("https://sub.zwdk.org/obx1");
+        assert_eq!(hint, Some(SubscriptionFormat::CmsVariant));
+        let (cfg, fmt) = parse_subscription_with_hint(json, hint).unwrap();
+        assert_eq!(fmt, SubscriptionFormat::CmsVariant);
+        assert_eq!(cfg.format.as_deref(), Some("cms-variant/1"));
+        assert_eq!(cfg.name.as_deref(), Some("Omnibox CMS 变体"));
+        assert_eq!(cfg.sites.len(), 2);
+        assert!(cfg.sites.iter().all(|s| s.kind == "api" && s.is_cms_variant()));
+        assert_eq!(cfg.lives.len(), 1);
     }
 }

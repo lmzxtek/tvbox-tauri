@@ -286,14 +286,14 @@ export const useSearch = create<SearchStore>((set, get) => ({
 
 export interface BrowseView {
   classes: CmsClass[];
-  classId: number;
+  classId: string;
   page: number;
   data: PagedVideos | null;
 }
 
 export const EMPTY_BROWSE_VIEW: BrowseView = {
   classes: [],
-  classId: 0,
+  classId: "",
   page: 1,
   data: null,
 };
