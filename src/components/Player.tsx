@@ -134,6 +134,7 @@ export default function Player({
       autoSize: false,
       autoMini: false,
       setting: true,
+      pip: true, // 设置按钮右侧内置画中画按钮（图标 + 中文字段提示）
       playbackRate: true,
       aspectRatio: true,
       flip: true,

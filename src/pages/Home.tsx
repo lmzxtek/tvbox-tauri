@@ -1,13 +1,19 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import PosterCard from "../components/PosterCard";
 import { api } from "../api";
 import { useApp } from "../store";
-import type { HomeSectionData } from "../types";
+import type { HistoryItem, HomeSectionData } from "../types";
+
+const favKey = (siteKey: string, vodId: number) => `${siteKey}-${vodId}`;
 
 export default function Home() {
   const nav = useNavigate();
-  const { state, history } = useApp();
+  const { state, history, favorites, reloadFavorites, reloadHistory, toast } = useApp();
+  const favSet = useMemo(
+    () => new Set(favorites.map((f) => favKey(f.site_key, f.vod_id))),
+    [favorites]
+  );
   const [sections, setSections] = useState<HomeSectionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [kw, setKw] = useState("");
@@ -28,6 +34,41 @@ export default function Home() {
   }, [load, state?.activeId]);
 
   const continueList = history.slice(0, 8);
+
+  const toggleFavorite = async (h: HistoryItem) => {
+    const isFav = favSet.has(favKey(h.site_key, h.vod_id));
+    try {
+      if (isFav) {
+        await api.removeFavorite(h.site_key, h.vod_id);
+        toast("已取消收藏");
+      } else {
+        await api.addFavorite({
+          site_key: h.site_key,
+          site_name: h.site_name,
+          vod_id: h.vod_id,
+          name: h.name,
+          pic: h.pic,
+          remarks: h.remarks,
+          added_at: 0,
+        });
+        toast("已加入收藏", "success");
+      }
+      await reloadFavorites();
+    } catch (e) {
+      toast(String(e), "error");
+    }
+  };
+
+  const deleteHistory = async (h: HistoryItem) => {
+    if (!window.confirm(`确定从观看记录中删除《${h.name}》吗？`)) return;
+    try {
+      await api.removeHistory(h.site_key, h.vod_id);
+      toast("已删除观看记录");
+      await reloadHistory();
+    } catch (e) {
+      toast(String(e), "error");
+    }
+  };
 
   return (
     <div>
@@ -75,6 +116,32 @@ export default function Home() {
                   remarks: h.remarks,
                 }}
                 progress={h}
+                actions={(() => {
+                  const isFav = favSet.has(favKey(h.site_key, h.vod_id));
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        className={`card-action-btn ${isFav ? "fav-on" : ""}`}
+                        title={isFav ? "取消收藏" : "收藏"}
+                        aria-label={isFav ? "取消收藏" : "收藏"}
+                        aria-pressed={isFav}
+                        onClick={() => toggleFavorite(h)}
+                      >
+                        {isFav ? "★" : "☆"}
+                      </button>
+                      <button
+                        type="button"
+                        className="card-action-btn danger"
+                        title="删除观看记录"
+                        aria-label="删除观看记录"
+                        onClick={() => deleteHistory(h)}
+                      >
+                        ×
+                      </button>
+                    </>
+                  );
+                })()}
               />
             ))}
           </div>
