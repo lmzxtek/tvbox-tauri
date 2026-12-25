@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Player from "../components/Player";
-import { api, EVENTS, onEvent, openExternal } from "../api";
+import { api, openExternal } from "../api";
 import { useApp } from "../store";
 import { isRoomUrl } from "../types";
 import { getSourcePool } from "./pool";
@@ -16,7 +16,6 @@ export default function Play() {
   const [sp] = useSearchParams();
   const nav = useNavigate();
   const { toast, history } = useApp();
-  const parses = useApp((s) => s.state?.activeConfig?.parses) ?? [];
 
   // 搜索页/详情页跳转的自动播放参数：?src=线路序号&ep=集序号&auto=1
   const autoKey = `${sp.get("auto") ?? ""}|${sp.get("src") ?? ""}|${sp.get("ep") ?? ""}`;
@@ -27,8 +26,7 @@ export default function Play() {
   const [epIdx, setEpIdx] = useState(-1);
   const [playUrl, setPlayUrl] = useState("");
   const [startPos, setStartPos] = useState(0);
-  const [sniffing, setSniffing] = useState(false);
-  const [foundLinks, setFoundLinks] = useState<string[]>([]);
+  const [lastEnded, setLastEnded] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiText, setAiText] = useState("");
   const [pool, setPool] = useState<PoolEntry[] | null>(null);
@@ -53,11 +51,12 @@ export default function Play() {
       setPlayUrl("");
       setEpIdx(-1);
       setStartPos(0);
-      setFoundLinks([]);
+      setLastEnded(false);
       try {
         const d = await api.getDetail(siteKey!, Number(vodId));
         if (!alive) return;
         setDetail(d);
+        detailRef.current = d; // 同步更新 ref，确保紧随其后的 playRef.current 能立即取到详情
         const [auto, srcParam, epParam] = autoKey.split("|");
         if (auto === "1") {
           // 带参数自动播放：按指定线路/集数
@@ -91,13 +90,8 @@ export default function Play() {
             setSourceIdx(useSi);
             setEpIdx(ei);
             setStartPos(h.position_sec > 5 ? h.position_sec : 0);
-            const ep = src?.episodes[ei];
-            if (ep) {
-              if (ep.is_web) {
-                toast(`上次看到 ${ep.name}（网页线路），请点击选集继续`, "info");
-              } else {
-                playRef.current(useSi, ei);
-              }
+            if (src?.episodes[ei]) {
+              playRef.current(useSi, ei);
             }
           } else if (d.sources.length > 0 && d.sources[0].episodes.length > 0) {
             // 无记录：直接播第 1 集（对应详情页「立即播放」）
@@ -114,7 +108,6 @@ export default function Play() {
     })();
     return () => {
       alive = false;
-      api.closeSniffer().catch(() => undefined);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteKey, vodId, autoKey]);
@@ -136,69 +129,19 @@ export default function Play() {
     };
   }, [detail?.name]);
 
-  // 嗅探事件（嗅探窗口找到直链）
-  useEffect(() => {
-    let un: (() => void) | undefined;
-    onEvent<string>(EVENTS.SNIFF_FOUND, (url) => {
-      setFoundLinks((prev) => (prev.includes(url) ? prev : [url, ...prev]));
-      toast(`嗅探到直链：${url.slice(0, 60)}…`, "success");
-    }).then((f) => (un = f));
-    return () => un?.();
-  }, [toast]);
-
-  // 点击选集（完整解析管线：直链 -> HTML 嗅探 -> 解析接口 -> 嗅探窗口）
+  // 点击/切换/自动衔接剧集：一律直接交给内置播放器播放，不触发嗅探或外部窗口
   const playEpisode = async (si: number, ei: number) => {
-    if (!detail) return;
-    const ep = detail.sources[si]?.episodes[ei];
+    const d = detailRef.current;
+    if (!d) return;
+    const ep = d.sources[si]?.episodes[ei];
     if (!ep) return;
     setSourceIdx(si);
     setEpIdx(ei);
     setStartPos(0);
-    setFoundLinks([]);
-    if (ep.is_web) {
-      setSniffing(true);
-      try {
-        // 主通道：HTML 直取
-        const links = await api.sniffPage(ep.url);
-        if (links.length === 1) {
-          setPlayUrl(links[0]);
-          toast("已自动选择嗅探到的直链播放", "success");
-        } else if (links.length > 1) {
-          setFoundLinks(links);
-          toast(`HTML 直取嗅探到 ${links.length} 条直链，请选择`, "success");
-        } else if (parses.length > 0) {
-          // 解析接口兜底：依次尝试订阅里的 parses
-          toast("页面未含直链，尝试解析接口…");
-          let resolved: string | null = null;
-          for (const p of parses) {
-            if (!p.url) continue;
-            try {
-              const u = await api.resolveParse(p.url, ep.url);
-              if (u) {
-                resolved = u;
-                toast(`已用解析接口「${p.name || "未命名"}」取得直链`, "success");
-                break;
-              }
-            } catch {
-              /* 换下一个接口 */
-            }
-          }
-          if (resolved) {
-            setPlayUrl(resolved);
-          } else {
-            toast("解析接口均未命中，已打开嗅探窗口…");
-            await api.openSniffer(ep.url);
-          }
-        } else {
-          toast("页面未直接包含直链，已打开嗅探窗口…");
-          await api.openSniffer(ep.url);
-        }
-      } catch (e) {
-        toast(`嗅探失败: ${String(e)}，请尝试外部播放`, "error");
-      } finally {
-        setSniffing(false);
-      }
-    } else if (isRoomUrl(ep.url)) {
+    setPlayUrl("");
+    setLastEnded(false);
+    if (isRoomUrl(ep.url)) {
+      // 直播房间地址需要先解析为 m3u8，仍在同一窗口内播放
       try {
         toast(`正在解析房间 ${ep.url} …`);
         const real = await api.resolveRoomUrl(ep.url);
@@ -213,11 +156,10 @@ export default function Play() {
 
   playRef.current = playEpisode;
 
-  // 进度记忆
+  // 进度记忆（传入该播放器创建时的线路/集数，避免切集时错记）
   const handleProgress = useCallback(
-    (pos: number, dur: number) => {
+    (pos: number, dur: number, si: number, ei: number) => {
       const d = detailRef.current;
-      const { sourceIdx: si, epIdx: ei } = curRef.current;
       if (!d || ei < 0) return;
       const src = d.sources[si];
       const ep = src?.episodes[ei];
@@ -242,6 +184,20 @@ export default function Play() {
     },
     []
   );
+
+  // 本集播完：保持当前线路不变，自动衔接下一集；最后一集则停止并提示
+  const handleEnded = useCallback(() => {
+    const d = detailRef.current;
+    const { sourceIdx: si, epIdx: ei } = curRef.current;
+    if (!d || ei < 0) return;
+    const episodes = d.sources[si]?.episodes ?? [];
+    if (ei + 1 >= episodes.length) {
+      setLastEnded(true);
+      toast(`已是「${d.sources[si]?.name || "当前线路"}」最后一集，播放结束`, "info");
+      return;
+    }
+    playRef.current(si, ei + 1);
+  }, [toast]);
 
   // 上一集 / 下一集
   const stepEpisode = (delta: number) => {
@@ -325,13 +281,12 @@ export default function Play() {
               url={playUrl}
               poster={detail.pic}
               startPos={startPos}
-              onProgress={handleProgress}
+              onProgress={(pos, dur) => handleProgress(pos, dur, sourceIdx, epIdx)}
+              onEnded={handleEnded}
             />
           ) : (
             <div className="player-box play-idle">
-              <div className="play-idle-hint">
-                {sniffing ? "正在嗅探网页直链…" : "在右侧选集列表中点击集数开始播放"}
-              </div>
+              <div className="play-idle-hint">在右侧选集列表中点击集数开始播放</div>
             </div>
           )}
 
@@ -359,6 +314,12 @@ export default function Play() {
             )}
           </div>
 
+          {lastEnded && (
+            <div className="field-hint" style={{ marginBottom: 10 }}>
+              当前线路已全部播放完毕，可切换线路或点击选集重新观看。
+            </div>
+          )}
+
           {playUrl && (
             <div className="url-row">
               <code className="url-text" title={playUrl}>
@@ -370,63 +331,6 @@ export default function Play() {
               >
                 浏览器打开
               </button>
-            </div>
-          )}
-
-          {/* 嗅探直链选择（网页线路嗅到多条时） */}
-          {(sniffing || foundLinks.length > 0) && (
-            <div className="card" style={{ marginTop: 12, padding: 14 }}>
-              <div className="row" style={{ marginBottom: 8 }}>
-                <b>嗅探结果</b>
-                {sniffing && (
-                  <span style={{ color: "var(--text3)" }}>嗅探中…</span>
-                )}
-                <div className="spacer" />
-                <button
-                  className="btn small"
-                  onClick={() => {
-                    setFoundLinks([]);
-                    api.closeSniffer().catch(() => undefined);
-                  }}
-                >
-                  关闭
-                </button>
-              </div>
-              {foundLinks.length === 0 ? (
-                <div className="loading" style={{ padding: 10 }}>
-                  正在嗅探网页线路，若窗口打开请等待页面播放出现直链…
-                </div>
-              ) : (
-                foundLinks.map((u, i) => (
-                  <div key={i} className="row" style={{ marginBottom: 8 }}>
-                    <div
-                      className="ep-btn"
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        textAlign: "left",
-                        padding: "10px 12px",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                      onClick={() => {
-                        setPlayUrl(u);
-                        setFoundLinks([]);
-                        api.closeSniffer().catch(() => undefined);
-                      }}
-                    >
-                      ▶ 内置播放：{u}
-                    </div>
-                    <button
-                      className="btn small"
-                      onClick={() => openExternal(u, toast)}
-                    >
-                      外部播放
-                    </button>
-                  </div>
-                ))
-              )}
             </div>
           )}
 
@@ -478,7 +382,7 @@ export default function Play() {
           </div>
 
           <div style={{ color: "#9ca3af", fontSize: 12, marginTop: 8 }}>
-            观看进度每 8 秒自动保存；网页线路（选集右上角标“嗅”）会先嗅探直链再播放，嗅探不到时依次尝试解析接口，也可一键交给外部播放器。
+            点击选集或切换线路后会在当前窗口直接自动播放；观看进度每 8 秒自动保存，也可用外部播放器打开当前地址。
           </div>
         </div>
 
@@ -540,11 +444,17 @@ export default function Play() {
                     onClick={() => {
                       if (isCur) return;
                       if (isCurSite) {
-                        // 同站点换线路：直接切
-                        playEpisode(li, 0);
+                        // 同站点换线路：保留当前集数并自动播放（新线路集数不足则取最后一集）
+                        const ei = clamp(
+                          curRef.current.epIdx,
+                          0,
+                          Math.max(0, (detail.sources[li]?.episodes.length ?? 1) - 1)
+                        );
+                        playEpisode(li, ei);
                       } else {
+                        // 跨站点换线路：带当前集数跳转，详情页加载后会按新线路集数裁剪
                         nav(
-                          `/play/${e.site_key}/${e.vod_id}?src=${li}&ep=0&auto=1`
+                          `/play/${e.site_key}/${e.vod_id}?src=${li}&ep=${Math.max(0, curRef.current.epIdx)}&auto=1`
                         );
                       }
                     }}
@@ -577,9 +487,8 @@ export default function Play() {
                   key={ei}
                   className={`ep-btn ${ei === epIdx ? "active" : ""}`}
                   onClick={() => playEpisode(sourceIdx, ei)}
-                  title={ep.is_web ? "网页线路：点击嗅探直链" : ep.url}
+                  title={ep.url}
                 >
-                  {ep.is_web && <span className="web-flag">嗅</span>}
                   {ep.name}
                 </span>
               ))}

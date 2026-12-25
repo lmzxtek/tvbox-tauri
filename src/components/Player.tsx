@@ -1,4 +1,4 @@
-// ArtPlayer + hls.js 播放器封装：进度回调 + 起播位置
+// ArtPlayer + hls.js 播放器封装：自动播放 + 进度回调 + 播完回调
 import { useEffect, useRef } from "react";
 import Artplayer from "artplayer";
 import Hls from "hls.js";
@@ -9,6 +9,8 @@ interface Props {
   startPos?: number;
   /** 节流后的播放进度回调（秒） */
   onProgress?: (positionSec: number, durationSec: number) => void;
+  /** 本集播放结束时回调（由上层衔接下一集或给出提示） */
+  onEnded?: () => void;
 }
 
 function playM3u8(video: HTMLVideoElement, url: string, art: Artplayer) {
@@ -28,15 +30,28 @@ function playM3u8(video: HTMLVideoElement, url: string, art: Artplayer) {
   }
 }
 
-export default function Player({ url, poster, startPos, onProgress }: Props) {
+export default function Player({
+  url,
+  poster,
+  startPos,
+  onProgress,
+  onEnded,
+}: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const artRef = useRef<Artplayer | null>(null);
   const lastReport = useRef(0);
+  const endedRef = useRef(false);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
+  // 销毁时上报进度使用创建时的回调，避免切集后把旧集进度记到新集
+  const initialProgressRef = useRef(onProgress);
 
   useEffect(() => {
     if (!boxRef.current || !url) return;
+    initialProgressRef.current = onProgressRef.current;
+    lastReport.current = 0;
+    endedRef.current = false;
     const isHls = url.toLowerCase().includes(".m3u8");
 
     const art = new Artplayer({
@@ -45,6 +60,8 @@ export default function Player({ url, poster, startPos, onProgress }: Props) {
       poster,
       type: isHls ? "m3u8" : undefined,
       customType: isHls ? { m3u8: playM3u8 } : undefined,
+      autoplay: true,
+      loop: false,
       autoSize: false,
       autoMini: false,
       setting: true,
@@ -63,6 +80,12 @@ export default function Player({ url, poster, startPos, onProgress }: Props) {
         art.currentTime = startPos;
         art.notice.show = `已从 ${Math.floor(startPos / 60)} 分钟处继续播放`;
       }
+      art.play().catch(() => {
+        // WebView/浏览器策略可能拦截带声音自动播放：静音兜底保证连续观看
+        art.muted = true;
+        art.play().catch(() => undefined);
+        art.notice.show = "已静音自动播放，点击音量图标开启声音";
+      });
     });
 
     art.on("video:timeupdate", () => {
@@ -73,18 +96,21 @@ export default function Player({ url, poster, startPos, onProgress }: Props) {
       }
     });
 
-    artRef.current = art;
+    art.on("video:ended", () => {
+      endedRef.current = true;
+      onEndedRef.current?.();
+    });
+
     return () => {
-      // 销毁前上报一次最终进度
+      // 销毁前上报一次最终进度（播完衔接下一集时不重复上报）
       try {
-        if (art.duration > 0 && art.currentTime > 5) {
-          onProgressRef.current?.(art.currentTime, art.duration);
+        if (!endedRef.current && art.duration > 0 && art.currentTime > 5) {
+          initialProgressRef.current?.(art.currentTime, art.duration);
         }
         art.destroy(false);
       } catch {
         /* 忽略 */
       }
-      artRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);

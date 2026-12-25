@@ -248,11 +248,12 @@ pub async fn fetch_detail(
     })
 }
 
-/// 判定是否网页线路（非 m3u8/mp4/flv 等直链）
+/// 仅非 http(s) 地址才标记为网页线路。
+/// 不能仅凭 URL 缺少 .m3u8/.mp4 后缀就判为需要嗅探：大量采集站用无扩展名的
+/// http(s) 播放地址（带 token/路由参数），误判会导致点击剧集时弹出嗅探窗口。
 fn is_web_url(url: &str) -> bool {
-    let lower = url.to_lowercase();
-    let direct = [".m3u8", ".mp4", ".flv", ".mkv", ".ts", ".avi", ".mp3", ".aac"];
-    direct.iter().any(|ext| lower.contains(ext))
+    let lower = url.trim().to_lowercase();
+    !(lower.starts_with("http://") || lower.starts_with("https://"))
 }
 
 /// 解析 vod_play_from / vod_play_url
@@ -287,7 +288,7 @@ pub fn parse_play_urls(from: &str, urls: &str) -> Vec<PlaySource> {
             if url.is_empty() {
                 continue;
             }
-            let is_web = !is_web_url(&url);
+            let is_web = is_web_url(&url);
             episodes.push(Episode { name, url, is_web });
         }
         if !episodes.is_empty() {
@@ -304,13 +305,14 @@ mod tests {
     #[test]
     fn test_parse_play_urls() {
         let from = "dbm3u8$$$web";
-        let urls = "第01集$https://a.com/1.m3u8#第02集$https://a.com/2.m3u8$$$第01集$https://a.com/play/1";
+        let urls = "第01集$https://a.com/1.m3u8#第02集$https://a.com/2.m3u8$$$第01集$https://a.com/play/1#第02集$csp_xxx.jar";
         let sources = parse_play_urls(from, urls);
         assert_eq!(sources.len(), 2);
         assert_eq!(sources[0].name, "dbm3u8");
         assert_eq!(sources[0].episodes.len(), 2);
         assert!(!sources[0].episodes[0].is_web);
-        assert!(sources[1].episodes[0].is_web);
+        assert!(!sources[1].episodes[0].is_web); // 无扩展名但仍是可直接播放的 http(s) 地址
+        assert!(sources[1].episodes[1].is_web);
     }
 
     #[test]

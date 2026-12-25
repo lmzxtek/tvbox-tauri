@@ -246,9 +246,8 @@ export default function Detail() {
                     `/play/${detail.site_key}/${detail.vod_id}?src=${lineIdx}&ep=${ei}&auto=1`
                   )
                 }
-                title={ep.is_web ? "网页线路：进入播放页自动嗅探直链" : ep.url}
+                title={ep.url}
               >
-                {ep.is_web && <span className="web-flag">嗅</span>}
                 {ep.name}
               </span>
             ))}

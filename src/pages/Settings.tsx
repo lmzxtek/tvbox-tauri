@@ -15,6 +15,16 @@ function relTime(ms: number): string {
   return `${Math.floor(diff / 86_400_000)} 天前`;
 }
 
+type SettingsTab = "sources" | "parses" | "general" | "ai" | "about";
+
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "sources", label: "配置源" },
+  { id: "parses", label: "解析接口" },
+  { id: "general", label: "通用" },
+  { id: "ai", label: "AI 总结" },
+  { id: "about", label: "关于" },
+];
+
 // 简易开关
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
@@ -44,6 +54,8 @@ export default function Settings() {
   const [updateErr, setUpdateErr] = useState("");
   // 重载配置
   const [reloadingCfg, setReloadingCfg] = useState(false);
+  // 选项卡：默认选中首个「配置源」
+  const [tab, setTab] = useState<SettingsTab>("sources");
 
   useEffect(() => {
     if (settings && !draft) setDraft(settings);
@@ -174,13 +186,40 @@ export default function Settings() {
   };
 
   return (
-    <div>
-      <h1 className="page-title">设置</h1>
-      <p className="page-desc">
-        配置源、解析接口、播放与界面偏好；支持 TVBox 标准 JSON 与本项目 tvbox-desktop/1 简洁格式
-      </p>
+    <div className="settings-page">
+      <header className="settings-header">
+        <div className="settings-heading">
+          <h1 className="page-title">设置</h1>
+          <p className="page-desc">
+            配置源、解析接口、播放与界面偏好；支持 TVBox 标准 JSON 与本项目 tvbox-desktop/1 简洁格式
+          </p>
+        </div>
+        <div className="settings-tabs" role="tablist" aria-label="设置选项卡">
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t.id}
+              id={`settings-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`settings-panel-${t.id}`}
+              className={`settings-tab ${tab === t.id ? "active" : ""}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </header>
 
+      <div
+        id={`settings-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`settings-tab-${tab}`}
+        className="settings-panel"
+      >
       {/* ============ 配置源 ============ */}
+      {tab === "sources" && (<>
       <div className="section-title">
         <b>配置源</b>
         <span className="section-hint">
@@ -282,17 +321,18 @@ export default function Settings() {
         );
       })}
       {subs.length === 0 && <div className="empty">暂无订阅，请先添加</div>}
+      </>)}
 
       {/* ============ 解析接口 ============ */}
-      <div className="section-title" style={{ marginTop: 28 }}>
+      {tab === "parses" && (<>
+      <div className="section-title">
         <b>解析接口</b>
         <span className="section-hint">{activeCfg?.parses?.length ?? 0} 条</span>
       </div>
       <div className="card" style={{ padding: 18, marginBottom: 12 }}>
         <div style={{ color: "#6b7280", fontSize: 13, lineHeight: 1.7 }}>
-          有些采集站给的线路不是直链，而是一个分享页地址。播放时会<b>先自己读一遍那个页面</b>
-          （简易嗅探），读不出来才按下面的顺序依次解析接口；失败的接口本轮会排到后面。
-          接口来自当前激活订阅的 <code>parses</code> 字段。
+          这里列出当前激活订阅的 <code>parses</code> 解析接口，可逐条测试连通性。
+          播放页已改为直接播放剧集地址，不再自动嗅探网页或弹出嗅探窗口；如需外部解析，可复制地址自行处理。
         </div>
         {(activeCfg?.parses?.length ?? 0) === 0 ? (
           <div className="empty" style={{ marginTop: 12 }}>
@@ -331,9 +371,11 @@ export default function Settings() {
           ))
         )}
       </div>
+      </>)}
 
       {/* ============ 通用 ============ */}
-      <div className="section-title" style={{ marginTop: 28 }}>
+      {tab === "general" && (<>
+      <div className="section-title">
         <b>通用</b>
         <span className="section-hint">修改后点击底部「保存设置」生效</span>
       </div>
@@ -472,9 +514,11 @@ export default function Settings() {
           </div>
         </div>
       )}
+      </>)}
 
       {/* ============ AI 总结 ============ */}
-      <div className="section-title" style={{ marginTop: 28 }}>
+      {tab === "ai" && (<>
+      <div className="section-title">
         <b>AI 总结</b>
         <span className="section-hint">
           {draft?.ai.api_key ? "已配置 API Key" : "还没配置 API Key"}
@@ -536,20 +580,11 @@ export default function Settings() {
           </div>
         </div>
       )}
-
-      {draft && (
-        <div className="row" style={{ marginBottom: 8 }}>
-          <button className="btn primary" disabled={busy === "save"} onClick={saveAll}>
-            {busy === "save" ? "保存中…" : "保存设置"}
-          </button>
-          <button className="btn" onClick={() => setDraft(settings)}>
-            放弃修改
-          </button>
-        </div>
-      )}
+      </>)}
 
       {/* ============ 关于 ============ */}
-      <div className="section-title" style={{ marginTop: 28 }}>
+      {tab === "about" && (<>
+      <div className="section-title">
         <b>关于</b>
         <span className="section-hint">版本、配置文件位置与更新检查</span>
       </div>
@@ -679,6 +714,20 @@ export default function Settings() {
         <div className="field-hint" style={{ marginTop: 10 }}>
           本软件是纯粹的空壳播放器，不内置、不提供、不分发任何影视内容。请自行添加合法的配置源。
         </div>
+      </div>
+      </>)}
+
+      {/* 通用 / AI 总结 共用同一份草稿，保存操作仅在可编辑选项卡显示 */}
+      {draft && (tab === "general" || tab === "ai") && (
+        <div className="row" style={{ marginBottom: 8 }}>
+          <button className="btn primary" disabled={busy === "save"} onClick={saveAll}>
+            {busy === "save" ? "保存中…" : "保存设置"}
+          </button>
+          <button className="btn" onClick={() => setDraft(settings)}>
+            放弃修改
+          </button>
+        </div>
+      )}
       </div>
     </div>
   );

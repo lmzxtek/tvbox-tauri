@@ -392,6 +392,70 @@ select.input option { background: var(--card); color: var(--text); }
 .test-dot.bad { color: var(--danger); font-weight: 700; }
 
 /* ---------- 设置 ---------- */
+/* 设置页顶部贴合窗口边缘：去掉 .main 顶部内边距，标题栏吸附时不会出现上方留白 */
+.main:has(.settings-page) { padding-top: 0; }
+.settings-page { margin: 0 -28px; }
+.settings-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 12px 28px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.settings-heading { min-width: 0; flex: 1 1 auto; }
+.settings-heading .page-title { margin-bottom: 2px; }
+.settings-heading .page-desc { margin-bottom: 0; line-height: 1.4; }
+.settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  max-width: 100%;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.settings-tabs::-webkit-scrollbar { display: none; }
+.settings-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.settings-tab:hover { color: var(--accent); background: var(--accent-soft); }
+.settings-tab.active { background: var(--accent); color: #fff; }
+.settings-panel { min-width: 0; padding: 14px 28px 24px; }
+
+@media (max-width: 1024px) {
+  .settings-header { flex-direction: column; align-items: stretch; gap: 10px; }
+  .settings-tabs { align-self: flex-end; }
+}
+@media (max-width: 720px) {
+  .main { padding: 16px; }
+  .main:has(.settings-page) { padding: 0 16px 16px; }
+  .settings-page { margin: 0 -16px; }
+  .settings-header { padding: 10px 16px; }
+  .settings-panel { padding: 12px 16px 16px; }
+  .settings-tabs { align-self: stretch; }
+  .settings-tab { padding: 7px 12px; }
+}
+
 .sub-item {
   display: flex;
   align-items: center;
