@@ -4,12 +4,26 @@ import Player from "../components/Player";
 import EpisodeGrid from "../components/EpisodeGrid";
 import { api, openExternal } from "../api";
 import { useApp } from "../store";
-import { isRoomUrl } from "../types";
+import { isRoomUrl, onlyM3u8Sources } from "../types";
 import { getSourcePool } from "./pool";
-import type { PoolEntry, VideoDetail } from "../types";
+import type { LineSpeed, PlaySource, PoolEntry, VideoDetail } from "../types";
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(Math.max(n, lo), hi);
+}
+
+/** 片源列表中一行 = 一个视频源（站点 + 线路） */
+interface PlaySourceRow {
+  key: string;
+  siteKey: string;
+  siteName: string;
+  vodId: number;
+  lineIdx: number;
+  lineName: string;
+  count: number;
+  testUrl: string;
+  isCur: boolean;
+  isCurSite: boolean;
 }
 
 export default function Play() {
@@ -20,8 +34,12 @@ export default function Play() {
 
   // 搜索页/详情页跳转的自动播放参数：?src=线路序号&ep=集序号&auto=1
   const autoKey = `${sp.get("auto") ?? ""}|${sp.get("src") ?? ""}|${sp.get("ep") ?? ""}`;
+  // 从分类浏览进入：不搜索其它片源，默认线路仅显示 m3u8
+  const fromBrowse = sp.get("from") === "browse";
 
   const [detail, setDetail] = useState<VideoDetail | null>(null);
+  /** 当前可见线路（分类浏览来源仅含 m3u8），所有线路索引均以此为基准 */
+  const [sources, setSources] = useState<PlaySource[]>([]);
   const [loading, setLoading] = useState(true);
   const [sourceIdx, setSourceIdx] = useState(0);
   const [epIdx, setEpIdx] = useState(-1);
@@ -33,13 +51,20 @@ export default function Play() {
   const [pool, setPool] = useState<PoolEntry[] | null>(null);
   // 右侧栏选项卡：默认选集，其次片源
   const [sideTab, setSideTab] = useState<"episodes" | "sources">("episodes");
+  // 片源测速结果：row.key -> 测速状态
+  const [speedMap, setSpeedMap] = useState<
+    Record<string, { testing: boolean; ok: boolean; ms: number }>
+  >({});
+  const [batchTesting, setBatchTesting] = useState(false);
 
   const detailRef = useRef<VideoDetail | null>(null);
+  const sourcesRef = useRef<PlaySource[]>([]);
   const curRef = useRef<{ sourceIdx: number; epIdx: number }>({
     sourceIdx: 0,
     epIdx: -1,
   });
   detailRef.current = detail;
+  sourcesRef.current = sources;
   curRef.current = { sourceIdx, epIdx };
 
   // 指向最新一版 playEpisode，供详情加载 effect 调用（避免依赖顺序问题）
@@ -51,6 +76,8 @@ export default function Play() {
     (async () => {
       setLoading(true);
       setDetail(null);
+      setSources([]);
+      setSpeedMap({});
       setPlayUrl("");
       setEpIdx(-1);
       setStartPos(0);
@@ -58,17 +85,21 @@ export default function Play() {
       try {
         const d = await api.getDetail(siteKey!, Number(vodId));
         if (!alive) return;
+        // 分类浏览进入时仅保留 m3u8 线路，避免播放非 m3u8 源
+        const list = fromBrowse ? onlyM3u8Sources(d.sources) : d.sources;
         setDetail(d);
+        setSources(list);
         detailRef.current = d; // 同步更新 ref，确保紧随其后的 playRef.current 能立即取到详情
+        sourcesRef.current = list;
         const [auto, srcParam, epParam] = autoKey.split("|");
         if (auto === "1") {
           // 带参数自动播放：按指定线路/集数
           const si = clamp(
             Number(srcParam) || 0,
             0,
-            Math.max(0, d.sources.length - 1)
+            Math.max(0, list.length - 1)
           );
-          const srcObj = d.sources[si];
+          const srcObj = list[si];
           const ei = clamp(
             Number(epParam) || 0,
             0,
@@ -83,9 +114,9 @@ export default function Play() {
           );
           if (h) {
             // 有观看记录：从上次位置继续
-            const si = d.sources.findIndex((s) => s.name === h.source_name);
+            const si = list.findIndex((s) => s.name === h.source_name);
             const useSi = si >= 0 ? si : 0;
-            const src = d.sources[useSi];
+            const src = list[useSi];
             const ei =
               h.episode_index >= 0 && h.episode_index < (src?.episodes.length ?? 0)
                 ? h.episode_index
@@ -96,7 +127,7 @@ export default function Play() {
             if (src?.episodes[ei]) {
               playRef.current(useSi, ei);
             }
-          } else if (d.sources.length > 0 && d.sources[0].episodes.length > 0) {
+          } else if (list.length > 0 && list[0].episodes.length > 0) {
             // 无记录：直接播第 1 集（对应详情页「立即播放」）
             setSourceIdx(0);
             setEpIdx(0);
@@ -113,11 +144,14 @@ export default function Play() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siteKey, vodId, autoKey]);
+  }, [siteKey, vodId, autoKey, fromBrowse]);
 
-  // 后台聚合跨站片源池（右侧「片源」chips）
+  // 后台聚合跨站片源池（分类浏览进入时不搜索其它片源）
   useEffect(() => {
-    if (!detail?.name) return;
+    if (fromBrowse || !detail?.name) {
+      setPool(null);
+      return;
+    }
     let alive = true;
     setPool(null);
     getSourcePool(detail.name)
@@ -130,13 +164,13 @@ export default function Play() {
     return () => {
       alive = false;
     };
-  }, [detail?.name]);
+  }, [detail?.name, fromBrowse]);
 
   // 点击/切换/自动衔接剧集：一律直接交给内置播放器播放，不触发嗅探或外部窗口
   const playEpisode = async (si: number, ei: number) => {
     const d = detailRef.current;
     if (!d) return;
-    const ep = d.sources[si]?.episodes[ei];
+    const ep = sourcesRef.current[si]?.episodes[ei];
     if (!ep) return;
     setSourceIdx(si);
     setEpIdx(ei);
@@ -164,7 +198,7 @@ export default function Play() {
     (pos: number, dur: number, si: number, ei: number) => {
       const d = detailRef.current;
       if (!d || ei < 0) return;
-      const src = d.sources[si];
+      const src = sourcesRef.current[si];
       const ep = src?.episodes[ei];
       if (!ep) return;
       api
@@ -193,10 +227,13 @@ export default function Play() {
     const d = detailRef.current;
     const { sourceIdx: si, epIdx: ei } = curRef.current;
     if (!d || ei < 0) return;
-    const episodes = d.sources[si]?.episodes ?? [];
+    const episodes = sourcesRef.current[si]?.episodes ?? [];
     if (ei + 1 >= episodes.length) {
       setLastEnded(true);
-      toast(`已是「${d.sources[si]?.name || "当前线路"}」最后一集，播放结束`, "info");
+      toast(
+        `已是「${sourcesRef.current[si]?.name || "当前线路"}」最后一集，播放结束`,
+        "info"
+      );
       return;
     }
     playRef.current(si, ei + 1);
@@ -212,7 +249,7 @@ export default function Play() {
       toast("已经是第一集");
       return;
     }
-    if (next >= (detail.sources[si]?.episodes.length ?? 0)) {
+    if (next >= (sources[si]?.episodes.length ?? 0)) {
       toast("已经是最后一集");
       return;
     }
@@ -225,7 +262,7 @@ export default function Play() {
     setAiBusy(true);
     setAiText("");
     const { sourceIdx: si, epIdx: ei } = curRef.current;
-    const ep = detail.sources[si]?.episodes[ei];
+    const ep = sources[si]?.episodes[ei];
     try {
       const text = await api.aiSummary({
         name: detail.name,
@@ -256,10 +293,123 @@ export default function Play() {
   if (loading) return <div className="loading">加载详情…</div>;
   if (!detail) return <div className="empty">详情加载失败，请重试</div>;
 
-  const src = detail.sources[sourceIdx];
+  const src = sources[sourceIdx];
   const curEp = src?.episodes[epIdx];
   const totalEp = src?.episodes.length ?? 0;
-  const poolChips = pool ?? [];
+
+  // 片源视频源列表：有跨站片源池时展示池内每条线路，否则展示当前站点线路
+  const sourceRows: PlaySourceRow[] = pool
+    ? pool.flatMap((e) =>
+        e.lines.map((l, li) => {
+          const isCurSite = e.site_key === detail.site_key;
+          return {
+            key: `${e.site_key}-${e.vod_id}-${li}`,
+            siteKey: e.site_key,
+            siteName: e.site_name,
+            vodId: e.vod_id,
+            lineIdx: li,
+            lineName: l.name,
+            count: l.count,
+            testUrl: isCurSite
+              ? sources[li]?.episodes[0]?.url ?? l.url ?? ""
+              : l.url ?? "",
+            isCurSite,
+            isCur: isCurSite && li === sourceIdx,
+          };
+        })
+      )
+    : sources.map((s, li) => ({
+        key: `${detail.site_key}-${detail.vod_id}-${li}`,
+        siteKey: detail.site_key,
+        siteName: detail.site_name,
+        vodId: detail.vod_id,
+        lineIdx: li,
+        lineName: s.name,
+        count: s.episodes.length,
+        testUrl: s.episodes[0]?.url ?? "",
+        isCurSite: true,
+        isCur: li === sourceIdx,
+      }));
+
+  const setSpeed = (
+    key: string,
+    state: { testing: boolean; ok: boolean; ms: number }
+  ) => setSpeedMap((m) => ({ ...m, [key]: state }));
+
+  // 单个视频源测速（复用直播线路 GET Range 探测）
+  const testSource = async (row: PlaySourceRow) => {
+    if (!row.testUrl) {
+      toast("该线路没有可测速的播放地址", "info");
+      return;
+    }
+    setSpeed(row.key, { testing: true, ok: false, ms: -1 });
+    try {
+      const res = await api.speedTestLines([row.testUrl]);
+      const r = res[0];
+      setSpeed(row.key, { testing: false, ok: !!r?.ok, ms: r?.delay_ms ?? -1 });
+    } catch {
+      setSpeed(row.key, { testing: false, ok: false, ms: -1 });
+    }
+  };
+
+  // 全部视频源测速：后端并发 6 路，返回顺序不保证，按 url 对齐
+  const testAllSources = async () => {
+    const targets = sourceRows.filter((r) => r.testUrl);
+    if (targets.length === 0) return;
+    setBatchTesting(true);
+    setSpeedMap((m) => {
+      const next = { ...m };
+      for (const r of targets) next[r.key] = { testing: true, ok: false, ms: -1 };
+      return next;
+    });
+    try {
+      const results = await api.speedTestLines(targets.map((r) => r.testUrl));
+      const byUrl = new Map<string, LineSpeed>();
+      for (const r of results) if (!byUrl.has(r.url)) byUrl.set(r.url, r);
+      setSpeedMap((m) => {
+        const next = { ...m };
+        for (const r of targets) {
+          const hit = byUrl.get(r.testUrl);
+          next[r.key] = {
+            testing: false,
+            ok: !!hit?.ok,
+            ms: hit?.delay_ms ?? -1,
+          };
+        }
+        return next;
+      });
+    } catch {
+      setSpeedMap((m) => {
+        const next = { ...m };
+        for (const r of targets)
+          next[r.key] = { testing: false, ok: false, ms: -1 };
+        return next;
+      });
+    } finally {
+      setBatchTesting(false);
+    }
+  };
+
+  const switchSource = (row: PlaySourceRow) => {
+    if (row.isCur) return;
+    if (row.isCurSite) {
+      // 同站点换线路：保留当前集数并自动播放（新线路集数不足则取最后一集）
+      const ei = clamp(
+        curRef.current.epIdx,
+        0,
+        Math.max(0, (sources[row.lineIdx]?.episodes.length ?? 1) - 1)
+      );
+      playEpisode(row.lineIdx, ei);
+    } else {
+      // 跨站点换线路：带当前集数跳转，详情页加载后会按新线路集数裁剪
+      nav(
+        `/play/${row.siteKey}/${row.vodId}?src=${row.lineIdx}&ep=${Math.max(
+          0,
+          curRef.current.epIdx
+        )}&auto=1`
+      );
+    }
+  };
 
   return (
     <div>
@@ -455,9 +605,7 @@ export default function Play() {
               onClick={() => setSideTab("sources")}
             >
               片源
-              <span className="side-tab-count">
-                {pool === null ? "…" : poolChips.length}
-              </span>
+              <span className="side-tab-count">{sourceRows.length}</span>
             </button>
           </div>
 
@@ -485,58 +633,80 @@ export default function Play() {
               id="side-panel-sources"
               aria-labelledby="side-tab-sources"
             >
-              {/* 片源（跨站点，一个站点多条线路时会有多个 chip） */}
-              <div className="side-tab-note">
-                {pool === null
-                  ? "正在匹配其它站点…"
-                  : `共 ${poolChips.length} 条线路，点击切换并自动播放当前集`}
+              {/* 视频源列表：每个视频源单独一行，支持单条/批量测速 */}
+              <div className="row" style={{ marginBottom: 10, gap: 8 }}>
+                <span className="side-tab-note" style={{ marginBottom: 0 }}>
+                  {fromBrowse
+                    ? "分类浏览仅显示当前 m3u8 线路，未搜索其它片源"
+                    : pool === null
+                      ? "当前站点线路（正在匹配其它片源…）"
+                      : `共 ${sourceRows.length} 个视频源，点击切换并自动播放当前集`}
+                </span>
+                <div className="spacer" />
+                <button
+                  className="btn small"
+                  disabled={batchTesting || sourceRows.length === 0}
+                  onClick={testAllSources}
+                >
+                  {batchTesting ? "测速中…" : "全部测速"}
+                </button>
               </div>
-              <div className="pool-chips">
-                {poolChips.map((e) =>
-                  e.lines.map((l, li) => {
-                    const isCur =
-                      e.site_key === detail.site_key && li === sourceIdx;
-                    const isCurSite = e.site_key === detail.site_key;
-                    return (
-                      <span
-                        key={`${e.site_key}-${e.vod_id}-${li}`}
-                        className={`chip mini ${isCur ? "active" : ""}`}
-                        title={`${e.site_name} · ${l.name}（${l.count}集）${
-                          e.vod_name !== detail.name
-                            ? ` · 片名: ${e.vod_name}`
-                            : ""
-                        }`}
-                        onClick={() => {
-                          if (isCur) return;
-                          if (isCurSite) {
-                            // 同站点换线路：保留当前集数并自动播放（新线路集数不足则取最后一集）
-                            const ei = clamp(
-                              curRef.current.epIdx,
-                              0,
-                              Math.max(
-                                0,
-                                (detail.sources[li]?.episodes.length ?? 1) - 1
-                              )
-                            );
-                            playEpisode(li, ei);
-                          } else {
-                            // 跨站点换线路：带当前集数跳转，详情页加载后会按新线路集数裁剪
-                            nav(
-                              `/play/${e.site_key}/${e.vod_id}?src=${li}&ep=${Math.max(0, curRef.current.epIdx)}&auto=1`
-                            );
-                          }
+              <div className="source-list">
+                {sourceRows.map((row) => {
+                  const sp = speedMap[row.key];
+                  return (
+                    <div
+                      key={row.key}
+                      className={`source-row ${row.isCur ? "active" : ""}`}
+                      onClick={() => switchSource(row)}
+                      title={row.testUrl || `${row.siteName} · ${row.lineName}`}
+                    >
+                      <span className="source-play">
+                        {row.isCur ? "✓" : "▶"}
+                      </span>
+                      <div className="source-main">
+                        <div className="source-name">
+                          {row.siteName}
+                          <span className="source-line"> · {row.lineName}</span>
+                        </div>
+                        <div className="source-sub">{row.count} 集</div>
+                      </div>
+                      <span className="source-speed">
+                        {sp?.testing ? (
+                          <span className="spin">⟳</span>
+                        ) : sp ? (
+                          sp.ok ? (
+                            <span className="speed-val">
+                              <span className="dot ok" />
+                              {sp.ms >= 0 ? `${sp.ms}ms` : "成功"}
+                            </span>
+                          ) : (
+                            <span className="speed-val bad">
+                              <span className="dot bad" />
+                              失败
+                            </span>
+                          )
+                        ) : (
+                          <span style={{ color: "var(--text3)", fontSize: 12 }}>
+                            未测
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        className="btn small"
+                        disabled={sp?.testing || !row.testUrl}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          testSource(row);
                         }}
                       >
-                        {isCurSite && (isCur ? "✓ " : "")}
-                        {e.site_name}
-                      </span>
-                    );
-                  })
-                )}
-                {pool !== null && poolChips.length === 0 && (
-                  <span style={{ color: "var(--text3)", fontSize: 12 }}>
-                    其它站点没有匹配到这部影片
-                  </span>
+                        {sp?.testing ? "测速中" : "测速"}
+                      </button>
+                    </div>
+                  );
+                })}
+                {sourceRows.length === 0 && (
+                  <div className="side-tab-empty">暂无可用视频源</div>
                 )}
               </div>
             </div>

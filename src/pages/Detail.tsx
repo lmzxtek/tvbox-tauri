@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import EpisodeGrid from "../components/EpisodeGrid";
 import { useApp } from "../store";
 import { getSourcePool } from "./pool";
-import type { PoolEntry, VideoDetail } from "../types";
+import { onlyM3u8Sources } from "../types";
+import type { PlaySource, PoolEntry, VideoDetail } from "../types";
 
 export default function Detail() {
   const { siteKey, vodId } = useParams();
+  const [sp] = useSearchParams();
   const nav = useNavigate();
   const { toast, favorites, reloadFavorites } = useApp();
+  // 从分类浏览进入：不搜索其它片源，默认线路仅显示 m3u8
+  const fromBrowse = sp.get("from") === "browse";
 
   const [detail, setDetail] = useState<VideoDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,9 +45,12 @@ export default function Detail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteKey, vodId]);
 
-  // 后台聚合跨站片源池（不阻塞详情展示）
+  // 后台聚合跨站片源池（不阻塞详情展示；分类浏览进入时不搜索其它片源）
   useEffect(() => {
-    if (!detail?.name) return;
+    if (fromBrowse || !detail?.name) {
+      setPool(null);
+      return;
+    }
     let alive = true;
     setPool(null);
     setPoolErr(false);
@@ -57,7 +64,18 @@ export default function Detail() {
     return () => {
       alive = false;
     };
-  }, [detail?.name]);
+  }, [detail?.name, fromBrowse]);
+
+  // 分类浏览进入时仅保留 m3u8 线路及 m3u8 剧集
+  const detailSources: PlaySource[] = useMemo(
+    () =>
+      detail
+        ? fromBrowse
+          ? onlyM3u8Sources(detail.sources)
+          : detail.sources
+        : [],
+    [detail, fromBrowse]
+  );
 
   // 收藏
   const isFav =
@@ -85,17 +103,17 @@ export default function Detail() {
     reloadFavorites();
   };
 
-  const lineCount = detail?.sources.length ?? 0;
+  const lineCount = detailSources.length;
   const epCount = useMemo(
-    () => detail?.sources.reduce((n, s) => n + s.episodes.length, 0) ?? 0,
-    [detail]
+    () => detailSources.reduce((n, s) => n + s.episodes.length, 0),
+    [detailSources]
   );
-  const otherPoolCount = pool?.length ?? 0;
+  const otherPoolCount = fromBrowse ? 0 : (pool?.length ?? 0);
 
   if (loading) return <div className="loading">加载详情…</div>;
   if (!detail) return <div className="empty">详情加载失败，请重试</div>;
 
-  const src = detail.sources[lineIdx];
+  const src = detailSources[lineIdx];
 
   return (
     <div>
@@ -142,7 +160,13 @@ export default function Detail() {
           <div className="row" style={{ marginTop: 4, flexWrap: "wrap" }}>
             <button
               className="btn primary"
-              onClick={() => nav(`/play/${detail.site_key}/${detail.vod_id}`)}
+              onClick={() =>
+                nav(
+                  `/play/${detail.site_key}/${detail.vod_id}${
+                    fromBrowse ? "?from=browse" : ""
+                  }`
+                )
+              }
               title="进入播放页：有观看记录则从上次位置继续，否则从第 1 集开始"
             >
               ▶ 立即播放
@@ -162,7 +186,9 @@ export default function Detail() {
         </div>
       </div>
 
-      {/* 中：选择片源（跨站点换源） */}
+      {/* 中：选择片源（跨站点换源；分类浏览进入时跳过） */}
+      {!fromBrowse && (
+        <>
       <div className="section-title" style={{ marginTop: 26 }}>
         <b>选择片源</b>
         <div className="spacer" />
@@ -213,16 +239,22 @@ export default function Detail() {
           })}
         </div>
       )}
+        </>
+      )}
 
       {/* 下：线路与选集 */}
       <div className="section-title" style={{ marginTop: 26 }}>
         <b>播放源与选集</b>
         <div className="spacer" />
-        <span className="section-hint">点击集数进入播放页内嵌播放</span>
+        <span className="section-hint">
+          {fromBrowse
+            ? "仅显示 m3u8 线路 · 点击集数进入播放页内嵌播放"
+            : "点击集数进入播放页内嵌播放"}
+        </span>
       </div>
       <div className="episodes">
         <div className="src-tabs">
-          {detail.sources.map((s, i) => (
+          {detailSources.map((s, i) => (
             <span
               key={s.name + i}
               className={`chip ${i === lineIdx ? "active" : ""}`}
@@ -231,8 +263,10 @@ export default function Detail() {
               {s.name}（{s.episodes.length}集）
             </span>
           ))}
-          {detail.sources.length === 0 && (
-            <span style={{ color: "#9ca3af" }}>没有可播放的选集</span>
+          {detailSources.length === 0 && (
+            <span style={{ color: "#9ca3af" }}>
+              {fromBrowse ? "没有可播放的 m3u8 线路" : "没有可播放的选集"}
+            </span>
           )}
         </div>
 
@@ -241,7 +275,9 @@ export default function Detail() {
             episodes={src.episodes}
             onSelect={(ei) =>
               nav(
-                `/play/${detail.site_key}/${detail.vod_id}?src=${lineIdx}&ep=${ei}&auto=1`
+                `/play/${detail.site_key}/${detail.vod_id}?src=${lineIdx}&ep=${ei}&auto=1${
+                  fromBrowse ? "&from=browse" : ""
+                }`
               )
             }
           />

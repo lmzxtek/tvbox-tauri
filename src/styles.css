@@ -851,6 +851,63 @@ body.compact .sub-item { padding: 10px 12px; }
   flex-wrap: wrap;
   gap: 6px;
 }
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.source-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.source-row:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.source-row.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.source-play {
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+  color: var(--accent);
+  font-size: 12px;
+}
+.source-main {
+  flex: 1;
+  min-width: 0;
+}
+.source-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.source-line {
+  font-weight: 400;
+  color: var(--text2);
+}
+.source-sub {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+.source-speed {
+  flex-shrink: 0;
+  min-width: 54px;
+  text-align: right;
+  font-size: 12px;
+}
 .chip.mini {
   padding: 4px 10px;
   font-size: 12px;

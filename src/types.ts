@@ -175,6 +175,8 @@ export interface HomeSectionData {
 export interface PoolLine {
   name: string;
   count: number;
+  /** 该线路首集地址，供片源列表测速使用 */
+  url?: string;
 }
 
 export interface PoolEntry {
@@ -234,6 +236,18 @@ export function isRoomUrl(u: string): boolean {
     (lower.startsWith("huya://") || lower.startsWith("douyin://")) &&
     !lower.includes(".m3u8")
   );
+}
+
+/** 是否 m3u8 播放地址（兼容带路由/token 的无扩展名查询串） */
+export function isM3u8Url(u: string): boolean {
+  return u.toLowerCase().includes(".m3u8");
+}
+
+/** 仅保留 m3u8 线路及其 m3u8 剧集（分类浏览进入时使用） */
+export function onlyM3u8Sources(sources: PlaySource[]): PlaySource[] {
+  return sources
+    .map((s) => ({ ...s, episodes: s.episodes.filter((e) => isM3u8Url(e.url)) }))
+    .filter((s) => s.episodes.length > 0);
 }
 
 // 站点能力判断（对应 Rust SiteConfig::normalize 后的 kind）

@@ -4,8 +4,8 @@ import { useApp } from "../store";
 const items: { to: string; label: string; icon: string }[] = [
   { to: "/", label: "首页", icon: "⌂" },
   { to: "/browse", label: "分类", icon: "▦" },
+  { to: "/search", label: "聚搜索", icon: "⌕" },
   { to: "/sources", label: "影视源", icon: "▤" },
-  { to: "/search", label: "聚搜", icon: "⌕" },
   { to: "/live", label: "直播", icon: "◉" },
   { to: "/local", label: "本地", icon: "▶" },
   { to: "/favorites", label: "收藏", icon: "♥" },

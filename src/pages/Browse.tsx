@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useApp, useBrowse, useScrollMemory, EMPTY_BROWSE_VIEW } from "../store";
 import PosterCard from "../components/PosterCard";
@@ -11,6 +12,7 @@ const EMPTY_SITES: SiteConfig[] = [];
 // 当前站点、分类、页码、分类列表与影片数据按站点缓存在会话内，返回时直接还原
 export default function Browse() {
   const { state, toast } = useApp();
+  const nav = useNavigate();
   const allSites: SiteConfig[] = state?.activeConfig?.sites ?? EMPTY_SITES;
   const sites = useMemo(
     () =>
@@ -177,7 +179,13 @@ export default function Browse() {
             <>
               <div className="grid">
                 {data.items.map((c) => (
-                  <PosterCard key={`${c.site_key}-${c.vod_id}`} card={c} />
+                  <PosterCard
+                    key={`${c.site_key}-${c.vod_id}`}
+                    card={c}
+                    onClick={() =>
+                      nav(`/detail/${c.site_key}/${c.vod_id}?from=browse`)
+                    }
+                  />
                 ))}
               </div>
               <div className="row" style={{ marginTop: 20, justifyContent: "center" }}>

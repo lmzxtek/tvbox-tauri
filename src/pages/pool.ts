@@ -36,7 +36,11 @@ function toEntry(d: VideoDetail): PoolEntry {
     vod_name: d.name,
     pic: d.pic,
     remarks: d.remarks,
-    lines: d.sources.map((s) => ({ name: s.name, count: s.episodes.length })),
+    lines: d.sources.map((s) => ({
+      name: s.name,
+      count: s.episodes.length,
+      url: s.episodes[0]?.url ?? "",
+    })),
   };
 }
 
